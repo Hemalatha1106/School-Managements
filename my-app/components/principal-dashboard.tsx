@@ -295,7 +295,7 @@ export function PrincipalDashboard() {
     <div className="flex flex-col lg:flex-row gap-6">
       {/* Left Sidebar for Management Links */}
       <aside className="w-full lg:w-64 lg:flex-shrink-0 animate-slide-up">
-        <Card className="h-full backdrop-blur-sm bg-white/90 dark:bg-slate-800/90 border-white/20 dark:border-slate-700/20 shadow-xl">
+        <Card className="h-full backdrop-blur-sm bg-white/90 dark:bg-slate-800/90 border border-white/60 dark:border-slate-200/20 shadow-xl">
           <CardHeader className="pb-4 bg-gradient-to-r from-blue-50 to-purple-50 dark:from-slate-800 dark:to-slate-700 rounded-t-lg">
             <CardTitle className="text-lg font-semibold flex items-center gap-3 text-foreground">
               <div className="p-2 bg-gradient-to-br from-blue-500 to-purple-600 rounded-lg">
@@ -312,11 +312,13 @@ export function PrincipalDashboard() {
     <Button
       variant="outline"
       className="w-full h-12 flex items-center gap-3 justify-start
+                 m-2
+                 bg-white/10 dark:bg-white/5
                  hover:bg-gradient-to-r hover:from-blue-50 hover:to-purple-50
                  dark:hover:from-blue-900/20 dark:hover:to-purple-900/20
                  transition-all duration-300 border-2
                  hover:border-blue-300 dark:hover:border-blue-600
-                 font-medium text-foreground hover:text-foreground"
+                 font-medium text-black dark:text-white hover:text-black"
       onClick={() => router.push("/users")}
     >
       <Users className="h-4 w-4 text-blue-600" />
@@ -326,11 +328,13 @@ export function PrincipalDashboard() {
     <Button
       variant="outline"
       className="w-full h-12 flex items-center gap-3 justify-start
+                 m-2
+                 bg-white/10 dark:bg-white/5
                  hover:bg-gradient-to-r hover:from-green-50 hover:to-emerald-50
                  dark:hover:from-green-900/20 dark:hover:to-emerald-900/20
                  transition-all duration-300 border-2
                  hover:border-green-300 dark:hover:border-green-600
-                 font-medium text-foreground hover:text-foreground"
+                 font-medium text-black dark:text-white hover:text-black"
       onClick={() => router.push("/students")}
     >
       <GraduationCap className="h-4 w-4 text-green-600" />
@@ -340,11 +344,13 @@ export function PrincipalDashboard() {
     <Button
       variant="outline"
       className="w-full h-12 flex items-center gap-3 justify-start
+                 m-2
+                 bg-white/10 dark:bg-white/5
                  hover:bg-gradient-to-r hover:from-purple-50 hover:to-pink-50
                  dark:hover:from-purple-900/20 dark:hover:to-pink-900/20
                  transition-all duration-300 border-2
                  hover:border-purple-300 dark:hover:border-purple-600
-                 font-medium text-foreground hover:text-foreground"
+                 font-medium text-black dark:text-white hover:text-black"
       onClick={() => router.push("/teachers")}
     >
       <Users className="h-4 w-4 text-purple-600" />
@@ -354,11 +360,13 @@ export function PrincipalDashboard() {
     <Button
       variant="outline"
       className="w-full h-12 flex items-center gap-3 justify-start
+                 m-2
+                 bg-white/10 dark:bg-white/5
                  hover:bg-gradient-to-r hover:from-orange-50 hover:to-yellow-50
                  dark:hover:from-orange-900/20 dark:hover:to-yellow-900/20
                  transition-all duration-300 border-2
                  hover:border-orange-300 dark:hover:border-orange-600
-                 font-medium text-foreground hover:text-foreground"
+                 font-medium text-black dark:text-white hover:text-black"
       onClick={() => router.push("/fees")}
     >
       <BookOpen className="h-4 w-4 text-orange-600" />
@@ -368,11 +376,13 @@ export function PrincipalDashboard() {
     <Button
       variant="outline"
       className="w-full h-12 flex items-center gap-3 justify-start
+                 m-2
+                 bg-white/10 dark:bg-white/5
                  hover:bg-gradient-to-r hover:from-red-50 hover:to-pink-50
                  dark:hover:from-red-900/20 dark:hover:to-pink-900/20
                  transition-all duration-300 border-2
                  hover:border-red-300 dark:hover:border-red-600
-                 font-medium text-foreground hover:text-foreground"
+                 font-medium text-black dark:text-white hover:text-black"
       onClick={() => router.push("/leave")}
     >
       <Clock className="h-4 w-4 text-red-600" />
@@ -382,11 +392,13 @@ export function PrincipalDashboard() {
     <Button
       variant="outline"
       className="w-full h-12 flex items-center gap-3 justify-start
+                 m-2
+                 bg-white/10 dark:bg-white/5
                  hover:bg-gradient-to-r hover:from-indigo-50 hover:to-blue-50
                  dark:hover:from-indigo-900/20 dark:hover:to-blue-900/20
                  transition-all duration-300 border-2
                  hover:border-indigo-300 dark:hover:border-indigo-600
-                 font-medium text-foreground hover:text-foreground"
+                 font-medium text-black dark:text-white hover:text-black"
       onClick={() => router.push("/timetable")}
     >
       <Calendar className="h-4 w-4 text-indigo-600" />
@@ -396,11 +408,13 @@ export function PrincipalDashboard() {
     <Button
       variant="outline"
       className="w-full h-12 flex items-center gap-3 justify-start
+                 m-2
+                 bg-white/10 dark:bg-white/5
                  hover:bg-gradient-to-r hover:from-teal-50 hover:to-cyan-50
                  dark:hover:from-teal-900/20 dark:hover:to-cyan-900/20
                  transition-all duration-300 border-2
                  hover:border-teal-300 dark:hover:border-teal-600
-                 font-medium text-foreground hover:text-foreground"
+                 font-medium text-black dark:text-white hover:text-black"
       onClick={() => router.push("/timetable-overview")}
     >
       <Calendar className="h-4 w-4 text-teal-600" />
@@ -416,10 +430,6 @@ export function PrincipalDashboard() {
       <main className="flex-1 space-y-6">
         {/* Top Action Buttons */}
         <div className="flex justify-end gap-3">
-          <Button variant="outline" size="sm" onClick={handleHealthCheck}>
-            <Heart className="h-4 w-4 mr-2" />
-            Health Check
-          </Button>
           <Button variant="outline" size="sm" onClick={handleGenerateFeesReport}>
             <FileText className="h-4 w-4 mr-2" />
             Generate Fees Report
@@ -430,7 +440,7 @@ export function PrincipalDashboard() {
 
         {/* Stats Cards */}
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
-          <Card className="stats-card group hover:scale-105 transition-all duration-300 animate-fade-in border-0 shadow-xl">
+          <Card className="stats-card group hover:scale-105 transition-all duration-300 animate-fade-in border border-white/60 dark:border-slate-200/20 shadow-xl">
             <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-3">
               <CardTitle className="text-sm font-semibold text-white/90">Total Students</CardTitle>
               <Users className="h-5 w-5 text-white/80" />
@@ -449,7 +459,7 @@ export function PrincipalDashboard() {
               <p className="text-xs text-white/70 font-medium">Active enrollments</p>
             </CardContent>
           </Card>
-          <Card className="stats-card-green group hover:scale-105 transition-all duration-300 animate-fade-in border-0 shadow-xl" style={{ animationDelay: '0.1s' }}>
+          <Card className="stats-card-green group hover:scale-105 transition-all duration-300 animate-fade-in border border-white/60 dark:border-slate-200/20 shadow-xl" style={{ animationDelay: '0.1s' }}>
             <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-3">
               <CardTitle className="text-sm font-semibold text-white/90">Total Teachers</CardTitle>
               <GraduationCap className="h-5 w-5 text-white/80" />
@@ -468,7 +478,7 @@ export function PrincipalDashboard() {
               <p className="text-xs text-white/70 font-medium">Faculty members</p>
             </CardContent>
           </Card>
-          <Card className="stats-card-orange group hover:scale-105 transition-all duration-300 animate-fade-in border-0 shadow-xl" style={{ animationDelay: '0.2s' }}>
+          <Card className="stats-card-orange group hover:scale-105 transition-all duration-300 animate-fade-in border border-white/60 dark:border-slate-200/20 shadow-xl" style={{ animationDelay: '0.2s' }}>
             <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-3">
               <CardTitle className="text-sm font-semibold text-white/90">Total Classes</CardTitle>
               <BookOpen className="h-5 w-5 text-white/80" />
@@ -487,7 +497,7 @@ export function PrincipalDashboard() {
               <p className="text-xs text-white/70 font-medium">Active classes</p>
             </CardContent>
           </Card>
-          <Card className="stats-card-purple group hover:scale-105 transition-all duration-300 animate-fade-in border-0 shadow-xl" style={{ animationDelay: '0.3s' }}>
+          <Card className="stats-card-purple group hover:scale-105 transition-all duration-300 animate-fade-in border border-white/60 dark:border-slate-200/20 shadow-xl" style={{ animationDelay: '0.3s' }}>
             <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-3">
               <CardTitle className="text-sm font-semibold text-white/90">Pending Leaves</CardTitle>
               <Clock className="h-5 w-5 text-white/80" />
@@ -509,7 +519,7 @@ export function PrincipalDashboard() {
         </div>
 
         {/* Quick Actions */}
-        <Card className="backdrop-blur-sm bg-white/90 dark:bg-slate-800/90 border-white/20 dark:border-slate-700/20 shadow-xl animate-slide-up" style={{ animationDelay: '0.6s' }}>
+        <Card className="backdrop-blur-sm bg-white/90 dark:bg-slate-800/90 border border-white/60 dark:border-slate-200/20 shadow-xl animate-slide-up" style={{ animationDelay: '0.6s' }}>
           <CardHeader className="bg-gradient-to-r from-slate-50 to-slate-100 dark:from-slate-800 dark:to-slate-700 rounded-t-lg">
             <CardTitle className="text-xl font-bold flex items-center gap-3">
               <div className="p-2 bg-gradient-to-br from-blue-500 to-purple-600 rounded-lg">
@@ -521,90 +531,65 @@ export function PrincipalDashboard() {
               Access common management tasks with one click
             </CardDescription>
           </CardHeader>
-          <CardContent className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 p-6">
-            <Button variant="outline" className="h-24 flex-col gap-3 hover:bg-gradient-to-br hover:from-blue-50 hover:to-indigo-50 dark:hover:from-blue-900/20 dark:hover:to-indigo-900/20 transition-all duration-300 border-2 hover:border-blue-300 dark:hover:border-blue-600 hover:shadow-lg transform hover:scale-105" onClick={handleAcademicReport}>
-              <BarChart3 className="h-6 w-6 text-blue-600" />
-              <span className="text-sm font-semibold">Academic Report</span>
-            </Button>
-            <Button variant="outline" className="h-24 flex-col gap-3 hover:bg-gradient-to-br hover:from-green-50 hover:to-emerald-50 dark:hover:from-green-900/20 dark:hover:to-emerald-900/20 transition-all duration-300 border-2 hover:border-green-300 dark:hover:border-green-600 hover:shadow-lg transform hover:scale-105" onClick={handleFeesSummaryReport}>
-              <FileText className="h-6 w-6 text-green-600" />
-              <span className="text-sm font-semibold">Fees Summary</span>
-            </Button>
-            <Button variant="outline" className="h-24 flex-col gap-3 hover:bg-gradient-to-br hover:from-purple-50 hover:to-pink-50 dark:hover:from-purple-900/20 dark:hover:to-pink-900/20 transition-all duration-300 border-2 hover:border-purple-300 dark:hover:border-purple-600 hover:shadow-lg transform hover:scale-105" onClick={handleSendFeeReminders}>
-              <Send className="h-6 w-6 text-purple-600" />
-              <span className="text-sm font-semibold">Send Reminders</span>
-            </Button>
-            <Button variant="outline" className="h-24 flex-col gap-3 hover:bg-gradient-to-br hover:from-orange-50 hover:to-yellow-50 dark:hover:from-orange-900/20 dark:hover:to-yellow-900/20 transition-all duration-300 border-2 hover:border-orange-300 dark:hover:border-orange-600 hover:shadow-lg transform hover:scale-105" onClick={handleCreateClassFee}>
-              <Plus className="h-6 w-6 text-orange-600" />
-              <span className="text-sm font-semibold">Create Class Fee</span>
-            </Button>
-            <Button variant="outline" className="h-24 flex-col gap-3 hover:bg-gradient-to-br hover:from-red-50 hover:to-rose-50 dark:hover:from-red-900/20 dark:hover:to-rose-900/20 transition-all duration-300 border-2 hover:border-red-300 dark:hover:border-red-600 hover:shadow-lg transform hover:scale-105" onClick={handleViewAllTasks}>
-              <Clock className="h-6 w-6 text-red-600" />
-              <span className="text-sm font-semibold">View All Tasks</span>
-            </Button>
-            <Button variant="outline" className="h-24 flex-col gap-3 hover:bg-gradient-to-br hover:from-teal-50 hover:to-cyan-50 dark:hover:from-teal-900/20 dark:hover:to-cyan-900/20 transition-all duration-300 border-2 hover:border-teal-300 dark:hover:border-teal-600 hover:shadow-lg transform hover:scale-105" onClick={handleManagePeriods}>
-              <Settings className="h-6 w-6 text-teal-600" />
-              <span className="text-sm font-semibold">Manage Periods</span>
-            </Button>
-          </CardContent>
+<CardContent className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 p-6">
+  <Button
+    variant="outline"
+    className="h-24 flex-col gap-3 bg-white/60 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 hover:bg-gradient-to-br hover:from-blue-50 hover:to-indigo-50 dark:hover:from-blue-900/20 dark:hover:to-indigo-900/20 transition-all duration-300 hover:border-blue-400 dark:hover:border-blue-600 hover:shadow-lg transform hover:scale-105 text-foreground dark:text-white hover:text-black"
+    onClick={handleAcademicReport}
+  >
+    <BarChart3 className="h-6 w-6 text-blue-600" />
+    <span className="text-sm font-semibold">Academic Report</span>
+  </Button>
+
+  <Button
+    variant="outline"
+    className="h-24 flex-col gap-3 bg-white/60 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 hover:bg-gradient-to-br hover:from-green-50 hover:to-emerald-50 dark:hover:from-green-900/20 dark:hover:to-emerald-900/20 transition-all duration-300 hover:border-green-400 dark:hover:border-green-600 hover:shadow-lg transform hover:scale-105 text-foreground dark:text-white hover:text-black"
+    onClick={handleFeesSummaryReport}
+  >
+    <FileText className="h-6 w-6 text-green-600" />
+    <span className="text-sm font-semibold">Fees Summary</span>
+  </Button>
+
+  <Button
+    variant="outline"
+    className="h-24 flex-col gap-3 bg-white/60 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 hover:bg-gradient-to-br hover:from-purple-50 hover:to-pink-50 dark:hover:from-purple-900/20 dark:hover:to-pink-900/20 transition-all duration-300 hover:border-purple-400 dark:hover:border-purple-600 hover:shadow-lg transform hover:scale-105 text-foreground dark:text-white hover:text-black"
+    onClick={handleSendFeeReminders}
+  >
+    <Send className="h-6 w-6 text-purple-600" />
+    <span className="text-sm font-semibold">Send Reminders</span>
+  </Button>
+
+  <Button
+    variant="outline"
+    className="h-24 flex-col gap-3 bg-white/60 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 hover:bg-gradient-to-br hover:from-orange-50 hover:to-yellow-50 dark:hover:from-orange-900/20 dark:hover:to-yellow-900/20 transition-all duration-300 hover:border-orange-400 dark:hover:border-orange-600 hover:shadow-lg transform hover:scale-105 text-foreground dark:text-white hover:text-black"
+    onClick={handleCreateClassFee}
+  >
+    <Plus className="h-6 w-6 text-orange-600" />
+    <span className="text-sm font-semibold">Create Class Fee</span>
+  </Button>
+
+  <Button
+    variant="outline"
+    className="h-24 flex-col gap-3 bg-white/60 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 hover:bg-gradient-to-br hover:from-red-50 hover:to-rose-50 dark:hover:from-red-900/20 dark:hover:to-rose-900/20 transition-all duration-300 hover:border-red-400 dark:hover:border-red-600 hover:shadow-lg transform hover:scale-105 text-foreground dark:text-white hover:text-black"
+    onClick={handleViewAllTasks}
+  >
+    <Clock className="h-6 w-6 text-red-600" />
+    <span className="text-sm font-semibold">View All Tasks</span>
+  </Button>
+
+  <Button
+    variant="outline"
+    className="h-24 flex-col gap-3 bg-white/70 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 hover:bg-gradient-to-br hover:from-teal-50 hover:to-cyan-50 dark:hover:from-teal-900/20 dark:hover:to-cyan-900/20 transition-all duration-300 hover:border-teal-400 dark:hover:border-teal-600 hover:shadow-lg transform hover:scale-105 text-foreground dark:text-white hover:text-black"
+    onClick={handleManagePeriods}
+  >
+    <Settings className="h-6 w-6 text-teal-600" />
+    <span className="text-sm font-semibold">Manage Periods</span>
+  </Button>
+</CardContent>
+
         </Card>
 
         {/* Async Demo Section */}
-        <Card className="backdrop-blur-sm bg-white/90 dark:bg-slate-800/90 border-white/20 dark:border-slate-700/20 shadow-xl animate-slide-up" style={{ animationDelay: '0.8s' }}>
-          <CardHeader className="bg-gradient-to-r from-slate-50 to-slate-100 dark:from-slate-800 dark:to-slate-700 rounded-t-lg">
-            <CardTitle className="text-xl font-bold flex items-center gap-3">
-              <div className="p-2 bg-gradient-to-br from-gradient-primary to-gradient-secondary rounded-lg">
-                <Zap className="h-5 w-5 text-white" />
-              </div>
-              Async Processing Demo
-            </CardTitle>
-            <CardDescription className="text-base font-medium">
-              Test the new async processing capabilities
-            </CardDescription>
-          </CardHeader>
-          <CardContent className="p-6">
-            <div className="flex flex-col gap-4">
-              <Button
-                onClick={handleAsyncDemo}
-                disabled={asyncDemoLoading}
-                className="bg-gradient-to-r from-gradient-primary to-gradient-secondary hover:from-gradient-primary/90 hover:to-gradient-secondary/90"
-              >
-                {asyncDemoLoading ? (
-                  <>
-                    <Loader2 className="h-4 w-4 mr-2 animate-spin" />
-                    Processing Async...
-                  </>
-                ) : (
-                  <>
-                    <Zap className="h-4 w-4 mr-2" />
-                    Test Async Bulk Processing
-                  </>
-                )}
-              </Button>
-
-              {asyncDemoResult && (
-                <div className="p-4 bg-gradient-to-r from-green-50 to-emerald-50 dark:from-green-900/20 dark:to-emerald-900/20 rounded-lg border border-green-200 dark:border-green-800">
-                  <div className="flex items-center gap-2">
-                    <CheckCircle className="h-5 w-5 text-green-600" />
-                    <p className="text-sm font-medium text-green-800 dark:text-green-200">
-                      {asyncDemoResult}
-                    </p>
-                  </div>
-                </div>
-              )}
-
-              <div className="text-xs text-muted-foreground">
-                <p><strong>Async Benefits:</strong></p>
-                <ul className="list-disc list-inside mt-1 space-y-1">
-                  <li>Parallel database queries for better performance</li>
-                  <li>Non-blocking I/O operations</li>
-                  <li>Improved response times for heavy operations</li>
-                  <li>Better resource utilization</li>
-                </ul>
-              </div>
-            </div>
-          </CardContent>
-        </Card>
       </main>
     </div>
   )

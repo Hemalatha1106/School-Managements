@@ -398,24 +398,40 @@ export function TeacherDashboard() {
             Access common teaching tasks with one click
           </CardDescription>
         </CardHeader>
-        <CardContent className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 p-6">
-          <Button variant="outline" className="h-24 flex-col gap-3 hover:bg-gradient-to-br hover:from-blue-50 hover:to-indigo-50 dark:hover:from-blue-900/20 dark:hover:to-indigo-900/20 transition-all duration-300 border-2 hover:border-blue-300 dark:hover:border-blue-600 hover:shadow-lg transform hover:scale-105" onClick={() => setActiveTab("tasks")}>
-            <CheckCircle className="h-6 w-6 text-blue-600" />
-            <span className="text-sm font-semibold">Today's Tasks</span>
-          </Button>
-          <Button variant="outline" className="h-24 flex-col gap-3 hover:bg-gradient-to-br hover:from-green-50 hover:to-emerald-50 dark:hover:from-green-900/20 dark:hover:to-emerald-900/20 transition-all duration-300 border-2 hover:border-green-300 dark:hover:border-green-600 hover:shadow-lg transform hover:scale-105" onClick={() => setActiveTab("students")}>
-            <Users className="h-6 w-6 text-green-600" />
-            <span className="text-sm font-semibold">Student List</span>
-          </Button>
-          <Button variant="outline" className="h-24 flex-col gap-3 hover:bg-gradient-to-br hover:from-purple-50 hover:to-pink-50 dark:hover:from-purple-900/20 dark:hover:to-pink-900/20 transition-all duration-300 border-2 hover:border-purple-300 dark:hover:border-purple-600 hover:shadow-lg transform hover:scale-105" onClick={() => setActiveTab("classes")}>
-            <BookOpen className="h-6 w-6 text-purple-600" />
-            <span className="text-sm font-semibold">My Classes</span>
-          </Button>
-          <Button variant="outline" className="h-24 flex-col gap-3 hover:bg-gradient-to-br hover:from-orange-50 hover:to-yellow-50 dark:hover:from-orange-900/20 dark:hover:to-yellow-900/20 transition-all duration-300 border-2 hover:border-orange-300 dark:hover:border-orange-600 hover:shadow-lg transform hover:scale-105" onClick={() => setActiveTab("timetable")}>
-            <Clock className="h-6 w-6 text-orange-600" />
-            <span className="text-sm font-semibold">My Schedule</span>
-          </Button>
-        </CardContent>
+<CardContent className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 p-6">
+  <Button
+    variant="outline"
+    className="h-24 flex-col gap-3 hover:bg-gradient-to-br hover:from-blue-50 hover:to-indigo-50 dark:hover:from-blue-900/20 dark:hover:to-indigo-900/20 transition-all duration-300 border-2 hover:border-blue-300 dark:hover:border-blue-600 hover:shadow-lg transform hover:scale-105 text-foreground hover:text-foreground"
+    onClick={() => setActiveTab("tasks")}
+  >
+    <CheckCircle className="h-6 w-6 text-blue-600" />
+    <span className="text-sm font-semibold">Today's Tasks</span>
+  </Button>
+  <Button
+    variant="outline"
+    className="h-24 flex-col gap-3 hover:bg-gradient-to-br hover:from-green-50 hover:to-emerald-50 dark:hover:from-green-900/20 dark:hover:to-emerald-900/20 transition-all duration-300 border-2 hover:border-green-300 dark:hover:border-green-600 hover:shadow-lg transform hover:scale-105 text-foreground hover:text-foreground"
+    onClick={() => setActiveTab("students")}
+  >
+    <Users className="h-6 w-6 text-green-600" />
+    <span className="text-sm font-semibold">Student List</span>
+  </Button>
+  <Button
+    variant="outline"
+    className="h-24 flex-col gap-3 hover:bg-gradient-to-br hover:from-purple-50 hover:to-pink-50 dark:hover:from-purple-900/20 dark:hover:to-pink-900/20 transition-all duration-300 border-2 hover:border-purple-300 dark:hover:border-purple-600 hover:shadow-lg transform hover:scale-105 text-foreground hover:text-foreground"
+    onClick={() => setActiveTab("classes")}
+  >
+    <BookOpen className="h-6 w-6 text-purple-600" />
+    <span className="text-sm font-semibold">My Classes</span>
+  </Button>
+  <Button
+    variant="outline"
+    className="h-24 flex-col gap-3 hover:bg-gradient-to-br hover:from-orange-50 hover:to-yellow-50 dark:hover:from-orange-900/20 dark:hover:to-yellow-900/20 transition-all duration-300 border-2 hover:border-orange-300 dark:hover:border-orange-600 hover:shadow-lg transform hover:scale-105 text-foreground hover:text-foreground"
+    onClick={() => setActiveTab("timetable")}
+  >
+    <Clock className="h-6 w-6 text-orange-600" />
+    <span className="text-sm font-semibold">My Schedule</span>
+  </Button>
+</CardContent>
       </Card>
 
       {/* Main Content Tabs */}
