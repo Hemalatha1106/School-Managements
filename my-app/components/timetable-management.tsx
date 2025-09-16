@@ -532,7 +532,12 @@ export function TimetableManagement({ userRole }: TimetableManagementProps) {
           <h1 className="text-3xl font-bold">Timetable Management</h1>
           <p className="text-muted-foreground">Manage class schedules and timetables for all classes</p>
         </div>
-        <Button variant="outline" size="sm" onClick={() => window.location.reload()}>
+        <Button variant="outline" size="sm" onClick={() => window.location.reload()} className="
+    px-4 py-2 rounded-lg
+    text-black dark:text-white
+    hover:text-black dark:hover:text-white 
+    hover:bg-blue-500 dark:hover:bg-blue-600
+  ">
           <RefreshCw className="h-4 w-4 mr-2" />
           Refresh
         </Button>
@@ -740,45 +745,76 @@ export function TimetableManagement({ userRole }: TimetableManagementProps) {
               </DialogContent>
             </Dialog>
           )}
-          
-          <Button variant="outline" onClick={handleRefresh} disabled={isLoading}>
-            <RefreshCw className="h-4 w-4 mr-2" />
-            Refresh
-          </Button>
-          
-          <Button variant="outline" onClick={handleExport}>
-            <Download className="h-4 w-4 mr-2" />
-            Export CSV
-          </Button>
-          
-          <Button variant="outline" onClick={handleCopyTimetable}>
-            <Copy className="h-4 w-4 mr-2" />
-            Copy
-          </Button>
-          
-          <Button 
-            variant="outline" 
-            onClick={() => setIsCompactView(!isCompactView)}
-          >
-            {isCompactView ? <Eye className="h-4 w-4 mr-2" /> : <EyeOff className="h-4 w-4 mr-2" />}
-            {isCompactView ? 'Detailed' : 'Compact'}
-          </Button>
+<Button
+  variant="outline"
+  onClick={handleRefresh}
+  disabled={isLoading}
+  className="
+    px-4 py-2 rounded-lg
+    text-black dark:text-white
+    hover:text-black dark:hover:text-white 
+    hover:bg-blue-500 dark:hover:bg-blue-600
+  "
+>
+  <RefreshCw className="h-4 w-4 mr-2" />
+  Refresh
+</Button>
+
+<Button
+  variant="outline"
+  onClick={handleExport}
+className="
+    px-4 py-2 rounded-lg
+    text-black dark:text-white
+    hover:text-black dark:hover:text-white 
+    hover:bg-blue-500 dark:hover:bg-blue-600
+  ">
+  <Download className="h-4 w-4 mr-2" />
+  Export CSV
+</Button>
+
+<Button
+  variant="outline"
+  onClick={handleCopyTimetable}
+className="
+    px-4 py-2 rounded-lg
+    text-black dark:text-white
+    hover:text-black dark:hover:text-white 
+    hover:bg-blue-500 dark:hover:bg-blue-600
+  ">
+  <Copy className="h-4 w-4 mr-2" />
+  Copy
+</Button>
+
+<Button
+  variant="outline"
+  onClick={() => setIsCompactView(!isCompactView)}
+className="
+    px-4 py-2 rounded-lg
+    text-black dark:text-white
+    hover:text-black dark:hover:text-white 
+    hover:bg-blue-500 dark:hover:bg-blue-600
+  ">
+  {isCompactView ? <Eye className="h-4 w-4 mr-2" /> : <EyeOff className="h-4 w-4 mr-2" />}
+  {isCompactView ? 'Detailed' : 'Compact'}
+</Button>
+
         </div>
 
         {/* Filter Section */}
-        <Card className="bg-gray-50">
+        <Card className="bg-gray-50 dark:bg-slate-800 border border-white/60 dark:border-slate-200/20">
           <CardContent className="pt-4">
             <div className="flex flex-wrap items-center gap-4">
               <div className="flex items-center gap-2">
-                <Filter className="h-4 w-4" />
-                <span className="text-sm font-medium">Filters:</span>
+                <Filter className="h-4 w-4 text-blue-600 dark:text-blue-300" />
+                <span className="text-sm font-medium text-gray-700 dark:text-gray-200">Filters:</span>
               </div>
               
               <Select value={filterByTeacher || "all_teachers"} onValueChange={(v) => setFilterByTeacher(v === "all_teachers" ? "" : v)}>
-                <SelectTrigger className="w-48">
+                <SelectTrigger className="w-48 bg-white dark:bg-slate-900 text-gray-800 dark:text-gray-100 border border-gray-300 dark:border-slate-700">
                   <SelectValue placeholder="Filter by Teacher" />
                 </SelectTrigger>
-                <SelectContent>
+                <SelectContent className="bg-white dark:bg-slate-900 text-gray-800 dark:text-gray-100">
                   <SelectItem value="all_teachers">All Teachers</SelectItem>
                   {teachers.map(t => (
                     <SelectItem key={t.user.id} value={t.user.id.toString()}>
@@ -789,10 +825,10 @@ export function TimetableManagement({ userRole }: TimetableManagementProps) {
               </Select>
 
               <Select value={filterBySubject || "all_subjects"} onValueChange={(v) => setFilterBySubject(v === "all_subjects" ? "" : v)}>
-                <SelectTrigger className="w-48">
+                <SelectTrigger className="w-48 bg-white dark:bg-slate-900 text-gray-800 dark:text-gray-100 border border-gray-300 dark:border-slate-700">
                   <SelectValue placeholder="Filter by Subject" />
                 </SelectTrigger>
-                <SelectContent>
+                <SelectContent className="bg-white dark:bg-slate-900 text-gray-800 dark:text-gray-100">
                   <SelectItem value="all_subjects">All Subjects</SelectItem>
                   {uniqueSubjects.map(subject => (
                     <SelectItem key={subject} value={subject}>
@@ -803,7 +839,7 @@ export function TimetableManagement({ userRole }: TimetableManagementProps) {
               </Select>
 
               {(filterByTeacher || filterBySubject) && (
-                <Button variant="ghost" size="sm" onClick={clearFilters}>
+                <Button variant="ghost" size="sm" className="text-blue-600 dark:text-blue-300" onClick={clearFilters}>
                   Clear Filters
                 </Button>
               )}
@@ -824,16 +860,16 @@ export function TimetableManagement({ userRole }: TimetableManagementProps) {
             {(filterByTeacher || filterBySubject) && " (filtered)"}
           </CardDescription>
         </CardHeader>
-        <CardContent>
+        <CardContent className="bg-gray-50 dark:bg-slate-800 border border-white/60 dark:border-slate-200/20">
           <div className="overflow-x-auto">
             <div className="min-w-[1400px]">
               {/* Time Header Row - Horizontal */}
-              <div className="grid grid-cols-11 gap-1 p-4 bg-gray-50 border-b">
-                <div className="font-semibold text-center py-2">Day</div>
+              <div className="grid grid-cols-11 gap-1 p-4 bg-gray-50 dark:bg-slate-900 border-b border-white/60 dark:border-slate-200/20">
+                <div className="font-semibold text-center py-2 text-gray-700 dark:text-gray-200">Day</div>
                 {TIME_SLOTS.map((timeSlot) => (
                   <div key={timeSlot.value} className="font-semibold text-center py-2">
-                    <div className="text-sm">{timeSlot.shortLabel}</div>
-                    <div className="text-xs text-gray-500">
+                    <div className="text-sm text-gray-700 dark:text-gray-200">{timeSlot.shortLabel}</div>
+                    <div className="text-xs text-gray-500 dark:text-gray-400">
                       {timeSlot.value.substring(0, 5)}
                     </div>
                   </div>
@@ -842,11 +878,11 @@ export function TimetableManagement({ userRole }: TimetableManagementProps) {
 
               {/* Day Rows - Vertical */}
               {WEEK_DAYS.map((day) => (
-                <div key={day.value} className="grid grid-cols-11 gap-1 p-4 border-b border-gray-100 hover:bg-gray-50/50 transition-colors">
+                <div key={day.value} className="grid grid-cols-11 gap-1 p-4 border-b border-gray-100 dark:border-slate-700 hover:bg-gray-50/50 dark:hover:bg-slate-900/40 transition-colors">
                   {/* Day Column */}
                   <div className="text-center py-2">
-                    <div className="font-medium text-sm">{day.label}</div>
-                    <div className="text-xs text-gray-500">{day.value}</div>
+                    <div className="font-medium text-sm text-gray-700 dark:text-gray-200">{day.label}</div>
+                    <div className="text-xs text-gray-500 dark:text-gray-400">{day.value}</div>
                   </div>
 
                   {/* Time Slot Columns */}
@@ -858,10 +894,12 @@ export function TimetableManagement({ userRole }: TimetableManagementProps) {
                     return (
                       <div
                         key={`${day.value}-${timeSlot.value}`}
-                        className={`p-1 border-t border-r border-gray-200 ${isCompactView ? 'min-h-[50px]' : 'min-h-[70px]'} hover:bg-gray-50 transition-colors`}
+                        className={`p-1 border-t border-r border-gray-200 dark:border-slate-700 ${isCompactView ? 'min-h-[50px]' : 'min-h-[70px]'} hover:bg-gray-50 dark:hover:bg-slate-900 transition-colors`}
                         role="gridcell"
                         style={{
-                          background: entry ? 'transparent' : 'linear-gradient(45deg, transparent 49%, #f1f5f9 49%, #f1f5f9 51%, transparent 51%)'
+                          background: entry
+                            ? 'transparent'
+                            : 'linear-gradient(45deg, transparent 49%, #f1f5f9 49%, #f1f5f9 51%, transparent 51%)'
                         }}
                       >
                         <TimetableCell
