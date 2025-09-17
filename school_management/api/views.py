@@ -57,33 +57,28 @@ class StudentDashboardView(views.APIView):
     """Provides all necessary data for the student dashboard in a single endpoint."""
     permission_classes = [IsAuthenticated]
 
-    @method_decorator(cache_page(300))  # Cache for 5 minutes
-    async def get(self, request, *args, **kwargs):
+    def get(self, request, *args, **kwargs):
         user = self.request.user
         if user.role != User.Role.STUDENT:
             return Response({"error": "User is not a student"}, status=status.HTTP_403_FORBIDDEN)
 
         try:
-            # Use async database queries
-            student = await sync_to_async(Student.objects.select_related('user').get)(user=user)
+            student = Student.objects.select_related('user').get(user=user)
         except Student.DoesNotExist:
             return Response({"error": "Student profile not found"}, status=status.HTTP_404_NOT_FOUND)
 
-        # Use async database queries for better performance
-        attendance_records = await sync_to_async(lambda: list(student.attendance_records.all()))()
-        total_days = len(attendance_records)
-        present_days = len([record for record in attendance_records
-                           if record.status in [Attendance.Status.PRESENT, Attendance.Status.LATE]])
+        # Get attendance records
+        attendance_records = student.attendance_records.all()
+        total_days = attendance_records.count()
+        present_days = attendance_records.filter(
+            status__in=[Attendance.Status.PRESENT, Attendance.Status.LATE]
+        ).count()
         attendance_rate = (present_days / total_days * 100) if total_days > 0 else 100
 
-        # Parallel async queries for better performance
-        schedule_task = sync_to_async(lambda: list(Timetable.objects.filter(school_class=student.school_class)))()
-        grades_task = sync_to_async(lambda: list(student.grades.all().order_by('-graded_date')))()
-        assignments_task = sync_to_async(lambda: list(Assignment.objects.filter(school_class=student.school_class).order_by('due_date')))()
-
-        schedule_data, grades_data, assignments_data = await asyncio.gather(
-            schedule_task, grades_task, assignments_task
-        )
+        # Get schedule, grades, and assignments
+        schedule_data = Timetable.objects.filter(school_class=student.school_class)
+        grades_data = student.grades.all().order_by('-graded_date')
+        assignments_data = Assignment.objects.filter(school_class=student.school_class).order_by('due_date')
 
         stats_data = {
             "attendanceRate": round(attendance_rate, 1),
@@ -94,17 +89,13 @@ class StudentDashboardView(views.APIView):
             "currentGrade": "A-"
         }
 
-        # Process subjects data asynchronously
+        # Process subjects data
         subjects_data = []
-        unique_subjects = await sync_to_async(lambda: list(set(
-            (entry.subject, entry.teacher_id) for entry in schedule_data
-        )))()
+        unique_subjects = set((entry.subject, entry.teacher_id) for entry in schedule_data)
 
-        # Batch fetch teachers for better performance
+        # Batch fetch teachers
         teacher_ids = [teacher_id for _, teacher_id in unique_subjects if teacher_id]
-        teachers = await sync_to_async(lambda: {
-            teacher.id: teacher for teacher in Teacher.objects.filter(id__in=teacher_ids).select_related('user')
-        })()
+        teachers = {teacher.user_id: teacher for teacher in Teacher.objects.filter(user_id__in=teacher_ids).select_related('user')}
 
         for idx, (subject, teacher_id) in enumerate(unique_subjects):
             teacher = teachers.get(teacher_id)
@@ -121,9 +112,9 @@ class StudentDashboardView(views.APIView):
         payload = {
             "stats": stats_data,
             "subjects": subjects_data,
-            "assignments": await sync_to_async(lambda: AssignmentSerializer(assignments_data, many=True).data)(),
-            "schedule": await sync_to_async(lambda: TimetableSerializer(schedule_data, many=True).data)(),
-            "grades": await sync_to_async(lambda: GradeSerializer(grades_data, many=True).data)(),
+            "assignments": AssignmentSerializer(assignments_data, many=True).data,
+            "schedule": TimetableSerializer(schedule_data, many=True).data,
+            "grades": GradeSerializer(grades_data, many=True).data,
         }
         return Response(payload)
 
@@ -178,7 +169,7 @@ class UserViewSet(viewsets.ReadOnlyModelViewSet):
     serializer_class = UserSerializer
     permission_classes = [IsAdminUser]
 
-    @method_decorator(cache_page(300))  # Cache for 5 minutes
+    @method_decorator(cache_page(600))  # Cache for 10 minutes
     def list(self, request, *args, **kwargs):
         return super().list(request, *args, **kwargs)
 
@@ -186,7 +177,7 @@ class StudentViewSet(viewsets.ModelViewSet):
     queryset = Student.objects.select_related('user').all()
     serializer_class = StudentSerializer
 
-    @method_decorator(cache_page(300))  # Cache for 5 minutes
+    @method_decorator(cache_page(600))  # Cache for 10 minutes
     def list(self, request, *args, **kwargs):
         return super().list(request, *args, **kwargs)
 
@@ -194,7 +185,7 @@ class TeacherViewSet(viewsets.ModelViewSet):
     queryset = Teacher.objects.select_related('user').all()
     serializer_class = TeacherSerializer
 
-    @method_decorator(cache_page(300))  # Cache for 5 minutes
+    @method_decorator(cache_page(600))  # Cache for 10 minutes
     def list(self, request, *args, **kwargs):
         return super().list(request, *args, **kwargs)
 

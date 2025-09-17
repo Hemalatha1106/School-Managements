@@ -1,15 +1,18 @@
 "use client"
 
+import { Suspense, lazy } from "react"
 import { useAuth } from "@/lib/auth-context"
 import { LoginForm } from "@/components/login-form"
-import { PrincipalDashboard } from "@/components/principal-dashboard"
-import { TeacherDashboard } from "@/components/teacher-dashboard"
-import { StudentDashboard } from "@/components/student-dashboard"
 import { Header } from "@/components/header"
 import { Button } from "@/components/ui/button"
 import { Heart, Sparkles, Loader2 } from "lucide-react"
 import { api } from "@/lib/api"
 import { useToast } from "@/hooks/use-toast"
+
+// Lazy load dashboard components for better performance
+const PrincipalDashboard = lazy(() => import("@/components/principal-dashboard").then(mod => ({ default: mod.PrincipalDashboard })))
+const TeacherDashboard = lazy(() => import("@/components/teacher-dashboard").then(mod => ({ default: mod.TeacherDashboard })))
+const StudentDashboard = lazy(() => import("@/components/student-dashboard").then(mod => ({ default: mod.StudentDashboard })))
 
 function Dashboard() {
   const { user } = useAuth()
@@ -56,9 +59,18 @@ function Dashboard() {
 
       <main className="container mx-auto px-4 py-8">
         <div className="space-y-8">
-          {user.role === "principal" && <PrincipalDashboard />}
-          {user.role === "teacher" && <TeacherDashboard />}
-          {user.role === "student" && <StudentDashboard />}
+          <Suspense fallback={
+            <div className="flex items-center justify-center h-64">
+              <div className="text-center space-y-4">
+                <Loader2 className="h-8 w-8 animate-spin mx-auto text-blue-500" />
+                <p className="text-muted-foreground">Loading dashboard...</p>
+              </div>
+            </div>
+          }>
+            {user.role === "principal" && <PrincipalDashboard />}
+            {user.role === "teacher" && <TeacherDashboard />}
+            {user.role === "student" && <StudentDashboard />}
+          </Suspense>
         </div>
       </main>
     </div>

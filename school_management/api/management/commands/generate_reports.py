@@ -267,8 +267,8 @@ class Command(BaseCommand):
 
         # Assignment-wise performance
         assignment_performance = list(Assignment.objects.annotate(
-            avg_score=Avg('grades__score'),
-            total_submissions=Count('grades')
+            avg_score=Avg('submissions__score'),
+            total_submissions=Count('submissions')
         ).values('title', 'avg_score', 'total_submissions'))
 
         # Top performers

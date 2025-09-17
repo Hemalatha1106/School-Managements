@@ -26,6 +26,7 @@ import {
   Settings,
   Download,
   Eye,
+  Calendar,
 } from "lucide-react"
 import { LeaveManagement } from "./leave-management"
 import { TimetableManagement } from "./timetable-management"
@@ -259,39 +260,130 @@ export function TeacherDashboard() {
 
   return (
     <div className="flex flex-col lg:flex-row gap-6">
+      {/* Left Sidebar for Management Links */}
+      <aside className="w-full lg:w-64 lg:flex-shrink-0 animate-slide-up">
+        <Card className="h-full backdrop-blur-sm bg-white/90 dark:bg-slate-800/90 border border-white/60 dark:border-slate-200/20 shadow-xl">
+          <CardHeader className="pb-4 bg-gradient-to-r from-blue-50 to-purple-50 dark:from-slate-800 dark:to-slate-700 rounded-t-lg">
+            <CardTitle className="text-lg font-semibold flex items-center gap-3 text-foreground">
+              <div className="p-2 bg-gradient-to-br from-blue-500 to-purple-600 rounded-lg">
+                <BookOpen className="h-5 w-5 text-white" />
+              </div>
+              Teacher Tools
+            </CardTitle>
+            <CardDescription className="text-sm font-medium">
+              Teaching Management
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="p-4">
+            <div className="space-y-2">
+              <Button
+                variant="outline"
+                className="w-full h-12 flex items-center gap-3 justify-start
+                           m-2
+                           bg-white/10 dark:bg-white/5
+                           hover:bg-gradient-to-r hover:from-blue-50 hover:to-purple-50
+                           dark:hover:from-blue-900/20 dark:hover:to-purple-900/20
+                           transition-all duration-300 border-2
+                           hover:border-blue-300 dark:hover:border-blue-600
+                           font-medium text-black dark:text-white hover:text-black"
+                onClick={() => setActiveTab("classes")}
+              >
+                <BookOpen className="h-4 w-4 text-blue-600" />
+                <span className="text-sm font-medium">My Classes</span>
+              </Button>
+
+              <Button
+                variant="outline"
+                className="w-full h-12 flex items-center gap-3 justify-start
+                           m-2
+                           bg-white/10 dark:bg-white/5
+                           hover:bg-gradient-to-r hover:from-green-50 hover:to-emerald-50
+                           dark:hover:from-green-900/20 dark:hover:to-emerald-900/20
+                           transition-all duration-300 border-2
+                           hover:border-green-300 dark:hover:border-green-600
+                           font-medium text-black dark:text-white hover:text-black"
+                onClick={() => setActiveTab("students")}
+              >
+                <Users className="h-4 w-4 text-green-600" />
+                <span className="text-sm font-medium">Students</span>
+              </Button>
+
+              <Button
+                variant="outline"
+                className="w-full h-12 flex items-center gap-3 justify-start
+                           m-2
+                           bg-white/10 dark:bg-white/5
+                           hover:bg-gradient-to-r hover:from-purple-50 hover:to-pink-50
+                           dark:hover:from-purple-900/20 dark:hover:to-pink-900/20
+                           transition-all duration-300 border-2
+                           hover:border-purple-300 dark:hover:border-purple-600
+                           font-medium text-black dark:text-white hover:text-black"
+                onClick={() => setActiveTab("tasks")}
+              >
+                <Clock className="h-4 w-4 text-purple-600" />
+                <span className="text-sm font-medium">Tasks</span>
+              </Button>
+
+              <Button
+                variant="outline"
+                className="w-full h-12 flex items-center gap-3 justify-start
+                           m-2
+                           bg-white/10 dark:bg-white/5
+                           hover:bg-gradient-to-r hover:from-orange-50 hover:to-yellow-50
+                           dark:hover:from-orange-900/20 dark:hover:to-yellow-900/20
+                           transition-all duration-300 border-2
+                           hover:border-orange-300 dark:hover:border-orange-600
+                           font-medium text-black dark:text-white hover:text-black"
+                onClick={() => setActiveTab("assignments")}
+              >
+                <FileText className="h-4 w-4 text-orange-600" />
+                <span className="text-sm font-medium">Assignments</span>
+              </Button>
+
+              <Button
+                variant="outline"
+                className="w-full h-12 flex items-center gap-3 justify-start
+                           m-2
+                           bg-white/10 dark:bg-white/5
+                           hover:bg-gradient-to-r hover:from-red-50 hover:to-pink-50
+                           dark:hover:from-red-900/20 dark:hover:to-pink-900/20
+                           transition-all duration-300 border-2
+                           hover:border-red-300 dark:hover:border-red-600
+                           font-medium text-black dark:text-white hover:text-black"
+                onClick={() => setActiveTab("leave")}
+              >
+                <Heart className="h-4 w-4 text-red-600" />
+                <span className="text-sm font-medium">Leave</span>
+              </Button>
+
+              <Button
+                variant="outline"
+                className="w-full h-12 flex items-center gap-3 justify-start
+                           m-2
+                           bg-white/10 dark:bg-white/5
+                           hover:bg-gradient-to-r hover:from-indigo-50 hover:to-blue-50
+                           dark:hover:from-indigo-900/20 dark:hover:to-blue-900/20
+                           transition-all duration-300 border-2
+                           hover:border-indigo-300 dark:hover:border-indigo-600
+                           font-medium text-black dark:text-white hover:text-black"
+                onClick={() => setActiveTab("timetable")}
+              >
+                <Calendar className="h-4 w-4 text-indigo-600" />
+                <span className="text-sm font-medium">Schedule</span>
+              </Button>
+            </div>
+          </CardContent>
+        </Card>
+      </aside>
 
       {/* Main Content Area */}
       <main className="flex-1 space-y-6">
         {/* Main Content Tabs */}
         <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-6 animate-slide-up" style={{ animationDelay: '0.6s' }}>
-          <TabsList className="grid w-full grid-cols-2 md:grid-cols-3 lg:grid-cols-7 h-12 bg-white/80 dark:bg-slate-800/80 backdrop-blur-sm border border-slate-200 dark:border-slate-700 shadow-lg">
-            <TabsTrigger value="overview" className="text-sm font-medium data-[state=active]:bg-gradient-to-r data-[state=active]:from-gray-400 data-[state=active]:to-gray-600 data-[state=active]:text-white transition-all duration-300">
-              Stats Overview
-            </TabsTrigger>
-            <TabsTrigger value="classes" className="text-sm font-medium data-[state=active]:bg-gradient-to-r data-[state=active]:from-blue-500 data-[state=active]:to-purple-600 data-[state=active]:text-white transition-all duration-300">
-              My Classes
-            </TabsTrigger>
-            <TabsTrigger value="students" className="text-sm font-medium data-[state=active]:bg-gradient-to-r data-[state=active]:from-green-500 data-[state=active]:to-emerald-600 data-[state=active]:text-white transition-all duration-300">
-              Students
-            </TabsTrigger>
-            <TabsTrigger value="tasks" className="text-sm font-medium data-[state=active]:bg-gradient-to-r data-[state=active]:from-purple-500 data-[state=active]:to-pink-600 data-[state=active]:text-white transition-all duration-300">
-              Tasks
-            </TabsTrigger>
-            <TabsTrigger value="assignments" className="text-sm font-medium data-[state=active]:bg-gradient-to-r data-[state=active]:from-orange-500 data-[state=active]:to-red-500 data-[state=active]:text-white transition-all duration-300">
-              Assignments
-            </TabsTrigger>
-            <TabsTrigger value="leave" className="text-sm font-medium data-[state=active]:bg-gradient-to-r data-[state=active]:from-teal-500 data-[state=active]:to-cyan-600 data-[state=active]:text-white transition-all duration-300">
-              My Leave
-            </TabsTrigger>
-            <TabsTrigger value="timetable" className="text-sm font-medium data-[state=active]:bg-gradient-to-r data-[state=active]:from-indigo-500 data-[state=active]:to-blue-600 data-[state=active]:text-white transition-all duration-300">
-              Schedule
-            </TabsTrigger>
-          </TabsList>
-
           <TabsContent value="overview" className="space-y-4">
             {/* Stats Overview - Only visible in this tab */}
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 animate-fade-in">
-              <Card className="stats-card group hover:scale-105 transition-all duration-300 border-0 shadow-xl">
+              <Card className="group hover:scale-105 transition-all duration-300 border-0 shadow-xl bg-gradient-to-br from-blue-500 to-purple-600 text-white">
                 <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-3">
                   <CardTitle className="text-sm font-semibold text-white/90">My Classes</CardTitle>
                   <BookOpen className="h-5 w-5 text-white/80" />
@@ -310,7 +402,7 @@ export function TeacherDashboard() {
                   <p className="text-xs text-white/70 font-medium">Assigned classes</p>
                 </CardContent>
               </Card>
-              <Card className="stats-card-green group hover:scale-105 transition-all duration-300 border-0 shadow-xl" style={{ animationDelay: '0.1s' }}>
+              <Card className="group hover:scale-105 transition-all duration-300 border-0 shadow-xl bg-gradient-to-br from-green-500 to-emerald-600 text-white" style={{ animationDelay: '0.1s' }}>
                 <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-3">
                   <CardTitle className="text-sm font-semibold text-white/90">Total Students</CardTitle>
                   <Users className="h-5 w-5 text-white/80" />
@@ -329,7 +421,7 @@ export function TeacherDashboard() {
                   <p className="text-xs text-white/70 font-medium">Across all classes</p>
                 </CardContent>
               </Card>
-              <Card className="stats-card-orange group hover:scale-105 transition-all duration-300 border-0 shadow-xl" style={{ animationDelay: '0.2s' }}>
+              <Card className="group hover:scale-105 transition-all duration-300 border-0 shadow-xl bg-gradient-to-br from-orange-500 to-red-500 text-white" style={{ animationDelay: '0.2s' }}>
                 <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-3">
                   <CardTitle className="text-sm font-semibold text-white/90">Attendance Rate</CardTitle>
                   <BarChart3 className="h-5 w-5 text-white/80" />
@@ -339,7 +431,7 @@ export function TeacherDashboard() {
                   <p className="text-xs text-white/70 font-medium">Overall performance</p>
                 </CardContent>
               </Card>
-              <Card className="stats-card-purple group hover:scale-105 transition-all duration-300 border-0 shadow-xl" style={{ animationDelay: '0.3s' }}>
+              <Card className="group hover:scale-105 transition-all duration-300 border-0 shadow-xl bg-gradient-to-br from-purple-500 to-pink-600 text-white" style={{ animationDelay: '0.3s' }}>
                 <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-3">
                   <CardTitle className="text-sm font-semibold text-white/90">Pending Tasks</CardTitle>
                   <AlertCircle className="h-5 w-5 text-white/80" />
@@ -375,7 +467,7 @@ export function TeacherDashboard() {
     hover:bg-blue-500 dark:hover:bg-blue-600"
      onClick={() => handleViewClassDetails(classItem.id)}>
                         <FileText className="h-4 w-4 mr-2" /> View Class Details
-                      </Button>
+                      </Button>My Classes
                   </CardContent>
                 </Card>
               ))}

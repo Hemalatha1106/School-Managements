@@ -1,6 +1,6 @@
 "use client"
 
-import { useState, useEffect } from "react"
+import { useState, useEffect, useMemo, memo } from "react"
 import { useRouter } from "next/navigation"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
@@ -22,6 +22,7 @@ import {
   Settings,
   BarChart3,
   Menu,
+  ChevronLeft, // Import the ChevronLeft icon
 } from "lucide-react"
 
 // Management components are now in separate pages
@@ -34,10 +35,11 @@ interface DashboardStats {
   totalTeachers: number
   pendingLeaves: number
   totalClasses: number
+  totalSalary: number
 }
 
 
-export function PrincipalDashboard() {
+export const PrincipalDashboard = memo(function PrincipalDashboard() {
   const { toast } = useToast()
   const router = useRouter()
   const [stats, setStats] = useState<DashboardStats | null>(null)
@@ -47,6 +49,18 @@ export function PrincipalDashboard() {
   const [error, setError] = useState<string | null>(null)
   const [asyncDemoLoading, setAsyncDemoLoading] = useState(false)
   const [asyncDemoResult, setAsyncDemoResult] = useState<string | null>(null)
+  
+  // State for the collapsible sidebar
+  const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false);
+
+  const toggleSidebar = () => {
+    setIsSidebarCollapsed(!isSidebarCollapsed);
+  };
+
+  // Memoize expensive calculations
+  const totalSalary = useMemo(() => {
+    return teachers.reduce((sum: number, teacher: any) => sum + (teacher.salary || 0), 0)
+  }, [teachers])
 
   const handleHealthCheck = async () => {
     try {
@@ -95,6 +109,7 @@ export function PrincipalDashboard() {
           totalTeachers: (teachersRes.data as any[]).length,
           totalClasses: (classesRes.data as any[]).length,
           pendingLeaves: (leavesRes.data as any[]).filter((l: any) => l.status === "pending").length,
+          totalSalary: totalSalary,
         })
       } catch (err: any) {
         setError("Failed to load dashboard data.")
@@ -294,135 +309,157 @@ export function PrincipalDashboard() {
   const OverviewDashboard = () => (
     <div className="flex flex-col lg:flex-row gap-6">
       {/* Left Sidebar for Management Links */}
-      <aside className="w-full lg:w-64 lg:flex-shrink-0 animate-slide-up">
-        <Card className="h-full backdrop-blur-sm bg-white/90 dark:bg-slate-800/90 border border-white/60 dark:border-slate-200/20 shadow-xl">
-          <CardHeader className="pb-4 bg-gradient-to-r from-blue-50 to-purple-50 dark:from-slate-800 dark:to-slate-700 rounded-t-lg">
+      <aside className={`lg:flex-shrink-0 animate-slide-up transition-all duration-300 ${isSidebarCollapsed ? 'lg:w-20' : 'w-full lg:w-64'}`}>
+        <Card className="h-full backdrop-blur-sm bg-white/90 dark:bg-slate-800/90 
+                         border border-white/60 dark:border-slate-200/20 shadow-xl relative">
+          <CardHeader className="pb-4 bg-gradient-to-r from-blue-50 to-purple-50 
+                                  dark:from-slate-800 dark:to-slate-700 rounded-t-lg">
             <CardTitle className="text-lg font-semibold flex items-center gap-3 text-foreground">
               <div className="p-2 bg-gradient-to-br from-blue-500 to-purple-600 rounded-lg">
                 <Menu className="h-5 w-5 text-white" />
               </div>
-              Management
+              <span className={`${isSidebarCollapsed ? 'hidden' : 'inline'}`}>Management</span>
             </CardTitle>
-            <CardDescription className="text-sm font-medium">
+            <CardDescription className={`text-sm font-medium ${isSidebarCollapsed ? 'hidden' : 'inline'}`}>
               Administrative Tools
             </CardDescription>
           </CardHeader>
+
+          {/* Sidebar Toggle Button */}
+          <Button
+            variant="ghost"
+            className={`absolute top-4 right-[-0.75rem] p-2 rounded-full bg-white/90 dark:bg-slate-800/90
+                         border border-white/60 dark:border-slate-200/20 shadow-xl
+                         hover:bg-gray-200 dark:hover:bg-slate-700 transition-transform duration-300
+                         hidden lg:flex items-center justify-center
+                         ${isSidebarCollapsed ? 'rotate-180' : ''}`}
+            onClick={toggleSidebar}
+          >
+            <ChevronLeft className="h-5 w-5" />
+          </Button>
+
           <CardContent className="p-4">
-  <div className="space-y-2">
-    <Button
-      variant="outline"
-      className="w-full h-12 flex items-center gap-3 justify-start
-                 m-2
-                 bg-white/10 dark:bg-white/5
-                 hover:bg-gradient-to-r hover:from-blue-50 hover:to-purple-50
-                 dark:hover:from-blue-900/20 dark:hover:to-purple-900/20
-                 transition-all duration-300 border-2
-                 hover:border-blue-300 dark:hover:border-blue-600
-                 font-medium text-black dark:text-white hover:text-black"
-      onClick={() => router.push("/users")}
-    >
-      <Users className="h-4 w-4 text-blue-600" />
-      <span className="text-sm font-medium">User Admin</span>
-    </Button>
+            <div className="space-y-2">
+              {/* User Admin */}
+              <Button
+                variant="outline"
+                className={`w-full h-12 flex items-center gap-3 
+                           bg-white/10 dark:bg-white/5
+                           hover:bg-gradient-to-r hover:from-blue-50 hover:to-purple-50
+                           dark:hover:from-blue-900/20 dark:hover:to-purple-900/20
+                           transition-all duration-300 border-2
+                           hover:border-blue-300 dark:hover:border-blue-600
+                           font-medium text-black dark:text-white hover:text-black
+                           ${isSidebarCollapsed ? 'justify-center' : 'justify-start'}`}
+                onClick={() => router.push("/users")}
+              >
+                <Users className="h-4 w-4 text-blue-600" />
+                <span className={`text-sm font-medium ${isSidebarCollapsed ? 'hidden' : 'inline'}`}>User Admin</span>
+              </Button>
 
-    <Button
-      variant="outline"
-      className="w-full h-12 flex items-center gap-3 justify-start
-                 m-2
-                 bg-white/10 dark:bg-white/5
-                 hover:bg-gradient-to-r hover:from-green-50 hover:to-emerald-50
-                 dark:hover:from-green-900/20 dark:hover:to-emerald-900/20
-                 transition-all duration-300 border-2
-                 hover:border-green-300 dark:hover:border-green-600
-                 font-medium text-black dark:text-white hover:text-black"
-      onClick={() => router.push("/students")}
-    >
-      <GraduationCap className="h-4 w-4 text-green-600" />
-      <span className="text-sm font-medium">Students</span>
-    </Button>
+              {/* Students */}
+              <Button
+                variant="outline"
+                className={`w-full h-12 flex items-center gap-3
+                           bg-white/10 dark:bg-white/5
+                           hover:bg-gradient-to-r hover:from-green-50 hover:to-emerald-50
+                           dark:hover:from-green-900/20 dark:hover:to-emerald-900/20
+                           transition-all duration-300 border-2
+                           hover:border-green-300 dark:hover:border-green-600
+                           font-medium text-black dark:text-white hover:text-black
+                           ${isSidebarCollapsed ? 'justify-center' : 'justify-start'}`}
+                onClick={() => router.push("/students")}
+              >
+                <GraduationCap className="h-4 w-4 text-green-600" />
+                <span className={`text-sm font-medium ${isSidebarCollapsed ? 'hidden' : 'inline'}`}>Students</span>
+              </Button>
 
-    <Button
-      variant="outline"
-      className="w-full h-12 flex items-center gap-3 justify-start
-                 m-2
-                 bg-white/10 dark:bg-white/5
-                 hover:bg-gradient-to-r hover:from-purple-50 hover:to-pink-50
-                 dark:hover:from-purple-900/20 dark:hover:to-pink-900/20
-                 transition-all duration-300 border-2
-                 hover:border-purple-300 dark:hover:border-purple-600
-                 font-medium text-black dark:text-white hover:text-black"
-      onClick={() => router.push("/teachers")}
-    >
-      <Users className="h-4 w-4 text-purple-600" />
-      <span className="text-sm font-medium">Teachers</span>
-    </Button>
+              {/* Teachers */}
+              <Button
+                variant="outline"
+                className={`w-full h-12 flex items-center gap-3
+                           bg-white/10 dark:bg-white/5
+                           hover:bg-gradient-to-r hover:from-purple-50 hover:to-pink-50
+                           dark:hover:from-purple-900/20 dark:hover:to-pink-900/20
+                           transition-all duration-300 border-2
+                           hover:border-purple-300 dark:hover:border-purple-600
+                           font-medium text-black dark:text-white hover:text-black
+                           ${isSidebarCollapsed ? 'justify-center' : 'justify-start'}`}
+                onClick={() => router.push("/teachers")}
+              >
+                <Users className="h-4 w-4 text-purple-600" />
+                <span className={`text-sm font-medium ${isSidebarCollapsed ? 'hidden' : 'inline'}`}>Teachers</span>
+              </Button>
 
-    <Button
-      variant="outline"
-      className="w-full h-12 flex items-center gap-3 justify-start
-                 m-2
-                 bg-white/10 dark:bg-white/5
-                 hover:bg-gradient-to-r hover:from-orange-50 hover:to-yellow-50
-                 dark:hover:from-orange-900/20 dark:hover:to-yellow-900/20
-                 transition-all duration-300 border-2
-                 hover:border-orange-300 dark:hover:border-orange-600
-                 font-medium text-black dark:text-white hover:text-black"
-      onClick={() => router.push("/fees")}
-    >
-      <BookOpen className="h-4 w-4 text-orange-600" />
-      <span className="text-sm font-medium">Fees</span>
-    </Button>
+              {/* Fees */}
+              <Button
+                variant="outline"
+                className={`w-full h-12 flex items-center gap-3
+                           bg-white/10 dark:bg-white/5
+                           hover:bg-gradient-to-r hover:from-orange-50 hover:to-yellow-50
+                           dark:hover:from-orange-900/20 dark:hover:to-yellow-900/20
+                           transition-all duration-300 border-2
+                           hover:border-orange-300 dark:hover:border-orange-600
+                           font-medium text-black dark:text-white hover:text-black
+                           ${isSidebarCollapsed ? 'justify-center' : 'justify-start'}`}
+                onClick={() => router.push("/fees")}
+              >
+                <BookOpen className="h-4 w-4 text-orange-600" />
+                <span className={`text-sm font-medium ${isSidebarCollapsed ? 'hidden' : 'inline'}`}>Fees</span>
+              </Button>
 
-    <Button
-      variant="outline"
-      className="w-full h-12 flex items-center gap-3 justify-start
-                 m-2
-                 bg-white/10 dark:bg-white/5
-                 hover:bg-gradient-to-r hover:from-red-50 hover:to-pink-50
-                 dark:hover:from-red-900/20 dark:hover:to-pink-900/20
-                 transition-all duration-300 border-2
-                 hover:border-red-300 dark:hover:border-red-600
-                 font-medium text-black dark:text-white hover:text-black"
-      onClick={() => router.push("/leave")}
-    >
-      <Clock className="h-4 w-4 text-red-600" />
-      <span className="text-sm font-medium">Leave</span>
-    </Button>
+              {/* Leave */}
+              <Button
+                variant="outline"
+                className={`w-full h-12 flex items-center gap-3
+                           bg-white/10 dark:bg-white/5
+                           hover:bg-gradient-to-r hover:from-red-50 hover:to-pink-50
+                           dark:hover:from-red-900/20 dark:hover:to-pink-900/20
+                           transition-all duration-300 border-2
+                           hover:border-red-300 dark:hover:border-red-600
+                           font-medium text-black dark:text-white hover:text-black
+                           ${isSidebarCollapsed ? 'justify-center' : 'justify-start'}`}
+                onClick={() => router.push("/leave")}
+              >
+                <Clock className="h-4 w-4 text-red-600" />
+                <span className={`text-sm font-medium ${isSidebarCollapsed ? 'hidden' : 'inline'}`}>Leave</span>
+              </Button>
 
-    <Button
-      variant="outline"
-      className="w-full h-12 flex items-center gap-3 justify-start
-                 m-2
-                 bg-white/10 dark:bg-white/5
-                 hover:bg-gradient-to-r hover:from-indigo-50 hover:to-blue-50
-                 dark:hover:from-indigo-900/20 dark:hover:to-blue-900/20
-                 transition-all duration-300 border-2
-                 hover:border-indigo-300 dark:hover:border-indigo-600
-                 font-medium text-black dark:text-white hover:text-black"
-      onClick={() => router.push("/timetable")}
-    >
-      <Calendar className="h-4 w-4 text-indigo-600" />
-      <span className="text-sm font-medium">Timetable</span>
-    </Button>
+              {/* Timetable */}
+              <Button
+                variant="outline"
+                className={`w-full h-12 flex items-center gap-3
+                           bg-white/10 dark:bg-white/5
+                           hover:bg-gradient-to-r hover:from-indigo-50 hover:to-blue-50
+                           dark:hover:from-indigo-900/20 dark:hover:to-blue-900/20
+                           transition-all duration-300 border-2
+                           hover:border-indigo-300 dark:hover:border-indigo-600
+                           font-medium text-black dark:text-white hover:text-black
+                           ${isSidebarCollapsed ? 'justify-center' : 'justify-start'}`}
+                onClick={() => router.push("/timetable")}
+              >
+                <Calendar className="h-4 w-4 text-indigo-600" />
+                <span className={`text-sm font-medium ${isSidebarCollapsed ? 'hidden' : 'inline'}`}>Timetable</span>
+              </Button>
 
-    <Button
-      variant="outline"
-      className="w-full h-12 flex items-center gap-3 justify-start
-                 m-2
-                 bg-white/10 dark:bg-white/5
-                 hover:bg-gradient-to-r hover:from-teal-50 hover:to-cyan-50
-                 dark:hover:from-teal-900/20 dark:hover:to-cyan-900/20
-                 transition-all duration-300 border-2
-                 hover:border-teal-300 dark:hover:border-teal-600
-                 font-medium text-black dark:text-white hover:text-black"
-      onClick={() => router.push("/timetable-overview")}
-    >
-      <Calendar className="h-4 w-4 text-teal-600" />
-      <span className="text-sm font-medium">Overview</span>
-    </Button>
-  </div>
-</CardContent>
-
+              {/* Overview */}
+              <Button
+                variant="outline"
+                className={`w-full h-12 flex items-center gap-3
+                           bg-white/10 dark:bg-white/5
+                           hover:bg-gradient-to-r hover:from-teal-50 hover:to-cyan-50
+                           dark:hover:from-teal-900/20 dark:hover:to-cyan-900/20
+                           transition-all duration-300 border-2
+                           hover:border-teal-300 dark:hover:border-teal-600
+                           font-medium text-black dark:text-white hover:text-black
+                           ${isSidebarCollapsed ? 'justify-center' : 'justify-start'}`}
+                onClick={() => router.push("/timetable-overview")}
+              >
+                <Calendar className="h-4 w-4 text-teal-600" />
+                <span className={`text-sm font-medium ${isSidebarCollapsed ? 'hidden' : 'inline'}`}>Overview</span>
+              </Button>
+            </div>
+          </CardContent>
         </Card>
       </aside>
 
@@ -531,69 +568,66 @@ export function PrincipalDashboard() {
               Access common management tasks with one click
             </CardDescription>
           </CardHeader>
-<CardContent className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 p-6">
-  <Button
-    variant="outline"
-    className="h-24 flex-col gap-3 bg-white/60 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 hover:bg-gradient-to-br hover:from-blue-50 hover:to-indigo-50 dark:hover:from-blue-900/20 dark:hover:to-indigo-900/20 transition-all duration-300 hover:border-blue-400 dark:hover:border-blue-600 hover:shadow-lg transform hover:scale-105 text-foreground dark:text-white hover:text-black"
-    onClick={handleAcademicReport}
-  >
-    <BarChart3 className="h-6 w-6 text-blue-600" />
-    <span className="text-sm font-semibold">Academic Report</span>
-  </Button>
+          <CardContent className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 p-6">
+            <Button
+              variant="outline"
+              className="h-24 flex-col gap-3 bg-white/60 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 hover:bg-gradient-to-br hover:from-blue-50 hover:to-indigo-50 dark:hover:from-blue-900/20 dark:hover:to-indigo-900/20 transition-all duration-300 hover:border-blue-400 dark:hover:border-blue-600 hover:shadow-lg transform hover:scale-105 text-foreground dark:text-white hover:text-black"
+              onClick={handleAcademicReport}
+            >
+              <BarChart3 className="h-6 w-6 text-blue-600" />
+              <span className="text-sm font-semibold">Academic Report</span>
+            </Button>
 
-  <Button
-    variant="outline"
-    className="h-24 flex-col gap-3 bg-white/60 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 hover:bg-gradient-to-br hover:from-green-50 hover:to-emerald-50 dark:hover:from-green-900/20 dark:hover:to-emerald-900/20 transition-all duration-300 hover:border-green-400 dark:hover:border-green-600 hover:shadow-lg transform hover:scale-105 text-foreground dark:text-white hover:text-black"
-    onClick={handleFeesSummaryReport}
-  >
-    <FileText className="h-6 w-6 text-green-600" />
-    <span className="text-sm font-semibold">Fees Summary</span>
-  </Button>
+            <Button
+              variant="outline"
+              className="h-24 flex-col gap-3 bg-white/60 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 hover:bg-gradient-to-br hover:from-green-50 hover:to-emerald-50 dark:hover:from-green-900/20 dark:hover:to-emerald-900/20 transition-all duration-300 hover:border-green-400 dark:hover:border-green-600 hover:shadow-lg transform hover:scale-105 text-foreground dark:text-white hover:text-black"
+              onClick={handleFeesSummaryReport}
+            >
+              <FileText className="h-6 w-6 text-green-600" />
+              <span className="text-sm font-semibold">Fees Summary</span>
+            </Button>
 
-  <Button
-    variant="outline"
-    className="h-24 flex-col gap-3 bg-white/60 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 hover:bg-gradient-to-br hover:from-purple-50 hover:to-pink-50 dark:hover:from-purple-900/20 dark:hover:to-pink-900/20 transition-all duration-300 hover:border-purple-400 dark:hover:border-purple-600 hover:shadow-lg transform hover:scale-105 text-foreground dark:text-white hover:text-black"
-    onClick={handleSendFeeReminders}
-  >
-    <Send className="h-6 w-6 text-purple-600" />
-    <span className="text-sm font-semibold">Send Reminders</span>
-  </Button>
+            <Button
+              variant="outline"
+              className="h-24 flex-col gap-3 bg-white/60 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 hover:bg-gradient-to-br hover:from-purple-50 hover:to-pink-50 dark:hover:from-purple-900/20 dark:hover:to-pink-900/20 transition-all duration-300 hover:border-purple-400 dark:hover:border-purple-600 hover:shadow-lg transform hover:scale-105 text-foreground dark:text-white hover:text-black"
+              onClick={handleSendFeeReminders}
+            >
+              <Send className="h-6 w-6 text-purple-600" />
+              <span className="text-sm font-semibold">Send Reminders</span>
+            </Button>
 
-  <Button
-    variant="outline"
-    className="h-24 flex-col gap-3 bg-white/60 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 hover:bg-gradient-to-br hover:from-orange-50 hover:to-yellow-50 dark:hover:from-orange-900/20 dark:hover:to-yellow-900/20 transition-all duration-300 hover:border-orange-400 dark:hover:border-orange-600 hover:shadow-lg transform hover:scale-105 text-foreground dark:text-white hover:text-black"
-    onClick={handleCreateClassFee}
-  >
-    <Plus className="h-6 w-6 text-orange-600" />
-    <span className="text-sm font-semibold">Create Class Fee</span>
-  </Button>
+            <Button
+              variant="outline"
+              className="h-24 flex-col gap-3 bg-white/60 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 hover:bg-gradient-to-br hover:from-orange-50 hover:to-yellow-50 dark:hover:from-orange-900/20 dark:hover:to-yellow-900/20 transition-all duration-300 hover:border-orange-400 dark:hover:border-orange-600 hover:shadow-lg transform hover:scale-105 text-foreground dark:text-white hover:text-black"
+              onClick={handleCreateClassFee}
+            >
+              <Plus className="h-6 w-6 text-orange-600" />
+              <span className="text-sm font-semibold">Create Class Fee</span>
+            </Button>
 
-  <Button
-    variant="outline"
-    className="h-24 flex-col gap-3 bg-white/60 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 hover:bg-gradient-to-br hover:from-red-50 hover:to-rose-50 dark:hover:from-red-900/20 dark:hover:to-rose-900/20 transition-all duration-300 hover:border-red-400 dark:hover:border-red-600 hover:shadow-lg transform hover:scale-105 text-foreground dark:text-white hover:text-black"
-    onClick={handleViewAllTasks}
-  >
-    <Clock className="h-6 w-6 text-red-600" />
-    <span className="text-sm font-semibold">View All Tasks</span>
-  </Button>
+            <Button
+              variant="outline"
+              className="h-24 flex-col gap-3 bg-white/60 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 hover:bg-gradient-to-br hover:from-red-50 hover:to-rose-50 dark:hover:from-red-900/20 dark:hover:to-rose-900/20 transition-all duration-300 hover:border-red-400 dark:hover:border-red-600 hover:shadow-lg transform hover:scale-105 text-foreground dark:text-white hover:text-black"
+              onClick={handleViewAllTasks}
+            >
+              <Clock className="h-6 w-6 text-red-600" />
+              <span className="text-sm font-semibold">View All Tasks</span>
+            </Button>
 
-  <Button
-    variant="outline"
-    className="h-24 flex-col gap-3 bg-white/70 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 hover:bg-gradient-to-br hover:from-teal-50 hover:to-cyan-50 dark:hover:from-teal-900/20 dark:hover:to-cyan-900/20 transition-all duration-300 hover:border-teal-400 dark:hover:border-teal-600 hover:shadow-lg transform hover:scale-105 text-foreground dark:text-white hover:text-black"
-    onClick={handleManagePeriods}
-  >
-    <Settings className="h-6 w-6 text-teal-600" />
-    <span className="text-sm font-semibold">Manage Periods</span>
-  </Button>
-</CardContent>
-
+            <Button
+              variant="outline"
+              className="h-24 flex-col gap-3 bg-white/70 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 hover:bg-gradient-to-br hover:from-teal-50 hover:to-cyan-50 dark:hover:from-teal-900/20 dark:hover:to-cyan-900/20 transition-all duration-300 hover:border-teal-400 dark:hover:border-teal-600 hover:shadow-lg transform hover:scale-105 text-foreground dark:text-white hover:text-black"
+              onClick={handleManagePeriods}
+            >
+              <Settings className="h-6 w-6 text-teal-600" />
+              <span className="text-sm font-semibold">Manage Periods</span>
+            </Button>
+          </CardContent>
         </Card>
-
-        {/* Async Demo Section */}
       </main>
     </div>
   )
 
   // Return the overview dashboard since sidebar buttons now navigate to separate pages
   return <OverviewDashboard />
-}
+})

@@ -51,7 +51,8 @@ class Student(models.Model):
 
 class Teacher(models.Model):
     user = models.OneToOneField(User, on_delete=models.CASCADE, primary_key=True, limit_choices_to={'role': User.Role.TEACHER})
-    
+    salary = models.DecimalField(max_digits=10, decimal_places=2, default=0.00, help_text="Monthly salary in rupees")
+
     def __str__(self):
         return self.user.get_full_name() or self.user.username
 

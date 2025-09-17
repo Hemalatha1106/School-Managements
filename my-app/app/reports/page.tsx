@@ -2,6 +2,7 @@
 
 import { useState, useEffect } from "react"
 import { useAuth } from "@/lib/auth-context"
+import { useRouter } from "next/navigation"
 import { api } from "@/lib/api"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
@@ -9,7 +10,7 @@ import { Badge } from "@/components/ui/badge"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Alert, AlertDescription } from "@/components/ui/alert"
-import { Loader2, Download, Trash2, FileText, BarChart3, Users, DollarSign, Calendar } from "lucide-react"
+import { Loader2, Download, Trash2, FileText, BarChart3, Users, DollarSign, Calendar, Home, LogOut } from "lucide-react"
 import { useToast } from "@/hooks/use-toast"
 
 interface Report {
@@ -35,6 +36,8 @@ interface ReportFile {
 
 export default function ReportsPage() {
   const { user } = useAuth()
+  const { logout } = useAuth()
+  const router = useRouter()
   const { toast } = useToast()
   const [reports, setReports] = useState<Report[]>([])
   const [selectedReport, setSelectedReport] = useState<Report | null>(null)
@@ -42,6 +45,11 @@ export default function ReportsPage() {
   const [loading, setLoading] = useState(false)
   const [generating, setGenerating] = useState(false)
   const [activeTab, setActiveTab] = useState("list")
+
+  const handleLogout = () => {
+    logout()
+    router.push("/")
+  }
 
   useEffect(() => {
     loadReports()
@@ -182,7 +190,27 @@ export default function ReportsPage() {
   }
 
   return (
-    <div className="container mx-auto p-6 space-y-6">
+    <div className="container mx-auto px-4 py-6 space-y-6">
+      {/* Navigation Header */}
+      <div className="flex justify-between items-center mb-6">
+        <Button
+          variant="outline"
+          onClick={() => router.push("/")}
+          className="flex items-center gap-2"
+        >
+          <Home className="h-4 w-4" />
+          Home
+        </Button>
+        <Button
+          variant="outline"
+          onClick={handleLogout}
+          className="flex items-center gap-2"
+        >
+          <LogOut className="h-4 w-4" />
+          Logout
+        </Button>
+      </div>
+
       <div className="flex items-center justify-between">
         <div>
           <h1 className="text-3xl font-bold">Reports Management</h1>

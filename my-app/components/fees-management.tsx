@@ -178,7 +178,7 @@ export function FeesManagement({ userRole }: FeesManagementProps) {
                 <Card className="border-blue-200">
                   <CardContent className="pt-4">
                     <div className="text-center">
-                      <div className="text-2xl font-bold text-blue-600">$2,500</div>
+                      <div className="text-2xl font-bold text-blue-600">₹2,500</div>
                       <p className="text-sm text-muted-foreground">Total Fees</p>
                     </div>
                   </CardContent>
@@ -186,7 +186,7 @@ export function FeesManagement({ userRole }: FeesManagementProps) {
                 <Card className="border-green-200">
                   <CardContent className="pt-4">
                     <div className="text-center">
-                      <div className="text-2xl font-bold text-green-600">$1,800</div>
+                      <div className="text-2xl font-bold text-green-600">₹1,800</div>
                       <p className="text-sm text-muted-foreground">Paid</p>
                     </div>
                   </CardContent>
@@ -194,7 +194,7 @@ export function FeesManagement({ userRole }: FeesManagementProps) {
                 <Card className="border-yellow-200">
                   <CardContent className="pt-4">
                     <div className="text-center">
-                      <div className="text-2xl font-bold text-yellow-600">$700</div>
+                      <div className="text-2xl font-bold text-yellow-600">₹700</div>
                       <p className="text-sm text-muted-foreground">Pending</p>
                     </div>
                   </CardContent>
@@ -249,7 +249,7 @@ export function FeesManagement({ userRole }: FeesManagementProps) {
               <div className="flex items-center justify-between">
                 <div>
                   <p className="text-sm font-medium text-muted-foreground">Total Collected</p>
-                  <p className="text-2xl font-bold">${feeStats.totalCollected.toLocaleString()}</p>
+                  <p className="text-2xl font-bold">₹{feeStats.totalCollected.toLocaleString()}</p>
                 </div>
                 <DollarSign className="h-8 w-8 text-gradient-primary" />
               </div>
@@ -261,7 +261,7 @@ export function FeesManagement({ userRole }: FeesManagementProps) {
               <div className="flex items-center justify-between">
                 <div>
                   <p className="text-sm font-medium text-muted-foreground">Pending</p>
-                  <p className="text-2xl font-bold">${feeStats.totalPending.toLocaleString()}</p>
+                  <p className="text-2xl font-bold">₹{feeStats.totalPending.toLocaleString()}</p>
                 </div>
                 <AlertCircle className="h-8 w-8 text-gradient-secondary" />
               </div>
@@ -273,7 +273,7 @@ export function FeesManagement({ userRole }: FeesManagementProps) {
               <div className="flex items-center justify-between">
                 <div>
                   <p className="text-sm font-medium text-muted-foreground">Overdue</p>
-                  <p className="text-2xl font-bold text-red-600">${feeStats.totalOverdue.toLocaleString()}</p>
+                  <p className="text-2xl font-bold text-red-600">₹{feeStats.totalOverdue.toLocaleString()}</p>
                 </div>
                 <AlertCircle className="h-8 w-8 text-red-500" />
               </div>
@@ -315,7 +315,7 @@ export function FeesManagement({ userRole }: FeesManagementProps) {
                 </Select>
               )}
             </div>
-            <div className="space-y-2"><Label>Amount ($)</Label><Input type="number" placeholder="e.g., 2500" value={feeFormData.amount} onChange={e => setFeeFormData(p => ({...p, amount: e.target.value}))} /></div>
+            <div className="space-y-2"><Label>Amount (₹)</Label><Input type="number" placeholder="e.g., 2500" value={feeFormData.amount} onChange={e => setFeeFormData(p => ({...p, amount: e.target.value}))} /></div>
             <div className="space-y-2"><Label>Due Date</Label><Input type="date" value={feeFormData.due_date} onChange={e => setFeeFormData(p => ({...p, due_date: e.target.value}))} /></div>
           </div>
           <DialogFooter><Button onClick={handleAddFee} disabled={isSubmitting}>{isSubmitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />} Create Fee</Button></DialogFooter>
@@ -326,15 +326,15 @@ export function FeesManagement({ userRole }: FeesManagementProps) {
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
           <Card>
             <CardHeader className="flex flex-row items-center justify-between pb-2"><CardTitle className="text-sm font-medium">Total Collected</CardTitle><DollarSign className="h-4 w-4 text-muted-foreground" /></CardHeader>
-            <CardContent><div className="text-2xl font-bold">${feeStats.totalCollected.toLocaleString()}</div><p className="text-xs text-muted-foreground">This academic year</p></CardContent>
+            <CardContent><div className="text-2xl font-bold">₹{feeStats.totalCollected.toLocaleString()}</div><p className="text-xs text-muted-foreground">This academic year</p></CardContent>
           </Card>
           <Card>
             <CardHeader className="flex flex-row items-center justify-between pb-2"><CardTitle className="text-sm font-medium">Pending Payments</CardTitle><AlertCircle className="h-4 w-4 text-muted-foreground" /></CardHeader>
-            <CardContent><div className="text-2xl font-bold">${feeStats.totalPending.toLocaleString()}</div><p className="text-xs text-muted-foreground">Awaiting payment</p></CardContent>
+            <CardContent><div className="text-2xl font-bold">₹{feeStats.totalPending.toLocaleString()}</div><p className="text-xs text-muted-foreground">Awaiting payment</p></CardContent>
           </Card>
           <Card>
             <CardHeader className="flex flex-row items-center justify-between pb-2"><CardTitle className="text-sm font-medium">Overdue Amount</CardTitle><AlertCircle className="h-4 w-4 text-red-500" /></CardHeader>
-            <CardContent><div className="text-2xl font-bold text-red-600">${feeStats.totalOverdue.toLocaleString()}</div><p className="text-xs text-muted-foreground">Past due date</p></CardContent>
+            <CardContent><div className="text-2xl font-bold text-red-600">₹{feeStats.totalOverdue.toLocaleString()}</div><p className="text-xs text-muted-foreground">Past due date</p></CardContent>
           </Card>
           <Card>
             <CardHeader className="flex flex-row items-center justify-between pb-2"><CardTitle className="text-sm font-medium">Collection Rate</CardTitle><CheckCircle className="h-4 w-4 text-muted-foreground" /></CardHeader>
@@ -387,7 +387,7 @@ export function FeesManagement({ userRole }: FeesManagementProps) {
                       <div className="space-y-2">{unpaidFees.map((fee) => (
                         <div key={fee.id} className="flex items-center justify-between p-3 border rounded-lg">
                           <div className="flex items-center gap-3"><Avatar><AvatarFallback>{fee.student.user.first_name?.[0]}{fee.student.user.last_name?.[0]}</AvatarFallback></Avatar><div><p className="font-medium">{fee.student.user.first_name} {fee.student.user.last_name}</p><p className="text-sm text-muted-foreground">Class {fee.student.school_class}</p></div></div>
-                          <div className="flex items-center gap-4"><div className="text-right"><p className="font-semibold">${parseFloat(fee.amount).toFixed(2)}</p><p className="text-xs text-muted-foreground">Due: {fee.due_date}</p></div>{getStatusBadge(fee)}</div>
+                          <div className="flex items-center gap-4"><div className="text-right"><p className="font-semibold">₹{parseFloat(fee.amount).toFixed(2)}</p><p className="text-xs text-muted-foreground">Due: {fee.due_date}</p></div>{getStatusBadge(fee)}</div>
                         </div>))}
                       </div>
                     ) : ( <p className="text-sm text-muted-foreground py-4 text-center">All pending fees are cleared!</p> )}
@@ -398,7 +398,7 @@ export function FeesManagement({ userRole }: FeesManagementProps) {
                       <div className="space-y-2">{paidFees.map((fee) => (
                         <div key={fee.id} className="flex items-center justify-between p-3 border rounded-lg bg-muted/50">
                           <div className="flex items-center gap-3"><Avatar><AvatarFallback>{fee.student.user.first_name?.[0]}{fee.student.user.last_name?.[0]}</AvatarFallback></Avatar><div><p className="font-medium text-muted-foreground">{fee.student.user.first_name} {fee.student.user.last_name}</p><p className="text-sm text-muted-foreground">Class {fee.student.school_class}</p></div></div>
-                          <div className="flex items-center gap-4"><div className="text-right"><p className="font-semibold text-muted-foreground">${parseFloat(fee.amount).toFixed(2)}</p><p className="text-xs text-muted-foreground">Due: {fee.due_date}</p></div>{getStatusBadge(fee)}</div>
+                          <div className="flex items-center gap-4"><div className="text-right"><p className="font-semibold text-muted-foreground">₹{parseFloat(fee.amount).toFixed(2)}</p><p className="text-xs text-muted-foreground">Due: {fee.due_date}</p></div>{getStatusBadge(fee)}</div>
                         </div>))}
                       </div>
                     ) : ( <p className="text-sm text-muted-foreground py-4 text-center">No cleared fees match your search.</p> )}

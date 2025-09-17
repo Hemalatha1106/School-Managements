@@ -46,6 +46,34 @@ MIDDLEWARE = [
 CORS_ALLOWED_ORIGINS = [
     "http://localhost:3000",
     "http://127.0.0.1:3000",
+    "http://localhost:3001",
+    "http://127.0.0.1:3001",
+]
+
+# Allow credentials for development
+CORS_ALLOW_CREDENTIALS = True
+
+# Allow all headers for development
+CORS_ALLOW_HEADERS = [
+    'accept',
+    'accept-encoding',
+    'authorization',
+    'content-type',
+    'dnt',
+    'origin',
+    'user-agent',
+    'x-csrftoken',
+    'x-requested-with',
+]
+
+# Allow all methods
+CORS_ALLOW_METHODS = [
+    'DELETE',
+    'GET',
+    'OPTIONS',
+    'PATCH',
+    'POST',
+    'PUT',
 ]
 
 ROOT_URLCONF = 'school_management.urls'
@@ -165,30 +193,43 @@ DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
 
 CACHES = {
     'default': {
-        'BACKEND': 'django.core.cache.backends.db.DatabaseCache',
-        'LOCATION': 'api_cache_table',
+        'BACKEND': 'django.core.cache.backends.locmem.LocMemCache',
+        'LOCATION': 'school-management-cache',
         'TIMEOUT': 300,  # 5 minutes default timeout
         'OPTIONS': {
-            'MAX_ENTRIES': 1000,  # Maximum entries in cache
-            'CULL_FREQUENCY': 3,  # 1/3 entries removed when max reached
+            'MAX_ENTRIES': 1000,
+            'CULL_FREQUENCY': 3,
         }
     },
-    'locmem': {
-        'BACKEND': 'django.core.cache.backends.locmem.LocMemCache',
-        'LOCATION': 'unique-snowflake',
+    # Redis cache (when Redis is available)
+    'redis': {
+        'BACKEND': 'django.core.cache.backends.redis.RedisCache',
+        'LOCATION': 'redis://127.0.0.1:6379/1',
         'TIMEOUT': 300,
+        'OPTIONS': {
+            'CLIENT_CLASS': 'django_redis.client.DefaultClient',
+            'CONNECTION_POOL_KWARGS': {
+                'max_connections': 20,
+                'decode_responses': True,
+            },
+            'COMPRESSOR': 'django_redis.compressors.zlib.ZlibCompressor',
+        }
     },
-    # Redis cache (uncomment if Redis is available)
-    # 'redis': {
-    #     'BACKEND': 'django.core.cache.backends.redis.RedisCache',
-    #     'LOCATION': 'redis://127.0.0.1:6379/1',
-    #     'TIMEOUT': 300,
-    # }
+    # Database cache as additional option
+    'db': {
+        'BACKEND': 'django.core.cache.backends.db.DatabaseCache',
+        'LOCATION': 'api_cache_table',
+        'TIMEOUT': 300,
+        'OPTIONS': {
+            'MAX_ENTRIES': 1000,
+            'CULL_FREQUENCY': 3,
+        }
+    }
 }
 
-# Cache middleware for view caching
-MIDDLEWARE.insert(0, 'django.middleware.cache.UpdateCacheMiddleware')
-MIDDLEWARE.append('django.middleware.cache.FetchFromCacheMiddleware')
+# Cache middleware disabled due to async view compatibility issues
+# MIDDLEWARE.insert(0, 'django.middleware.cache.UpdateCacheMiddleware')
+# MIDDLEWARE.append('django.middleware.cache.FetchFromCacheMiddleware')
 
 # Cache settings for views
 CACHE_MIDDLEWARE_ALIAS = 'default'
@@ -201,3 +242,11 @@ API_CACHE_KEY_PREFIX = 'api_v1'
 
 # Cache page timeout for specific views
 CACHE_PAGE_TIMEOUT = 300
+
+# Redis-specific settings (when Redis is available)
+REDIS_CACHE_ENABLED = False  # Set to True when Redis is installed and running
+REDIS_URL = 'redis://127.0.0.1:6379/1'
+
+# Performance optimizations
+CACHE_MIDDLEWARE_GZIP = True
+CACHE_MIDDLEWARE_COMPRESS = True
