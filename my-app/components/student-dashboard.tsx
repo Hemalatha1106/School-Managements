@@ -59,6 +59,20 @@ export const StudentDashboard = memo(function StudentDashboard() {
   const { user: currentUser } = useAuth()
   const { toast } = useToast()
   const [activeTab, setActiveTab] = useState("overview")
+  const [showClassDetails, setShowClassDetails] = useState(false)
+  const [showStudentDetails, setShowStudentDetails] = useState(false)
+  const [showAssignmentDetails, setShowAssignmentDetails] = useState(false)
+  const [showMessageComposer, setShowMessageComposer] = useState(false)
+  const [selectedClass, setSelectedClass] = useState<any>(null)
+  const [selectedStudent, setSelectedStudent] = useState<any>(null)
+  const [selectedAssignment, setSelectedAssignment] = useState<any>(null)
+  const [messageRecipient, setMessageRecipient] = useState<any>(null)
+  const [messageData, setMessageData] = useState({
+    subject: '',
+    message: '',
+    recipient_id: '',
+    recipient_name: ''
+  })
 
 
   const handleViewClassDetails = async (classId: number) => {
@@ -66,10 +80,14 @@ export const StudentDashboard = memo(function StudentDashboard() {
       const response = await api.classes.details(classId)
       if (response.success) {
         const data = response.data as any
-        toast({
-          title: "Class Details",
-          description: `Class has ${data.total_students} students taught by ${data.teacher?.first_name || 'Unknown'}`,
+        setSelectedClass({
+          id: classId,
+          name: data.name || `Class ${classId}`,
+          total_students: data.total_students || 0,
+          teacher: data.teacher || null,
+          description: `Class has ${data.total_students} students taught by ${data.teacher?.first_name || 'Unknown'}`
         })
+        setShowClassDetails(true)
       } else {
         throw new Error(response.message)
       }
@@ -88,10 +106,14 @@ export const StudentDashboard = memo(function StudentDashboard() {
       if (response.success) {
         const data = response.data as any
         const student = data.student
-        toast({
-          title: "Student Details",
-          description: `${student.user.first_name} ${student.user.last_name} - Attendance: ${data.attendance_rate}%`,
+        setSelectedStudent({
+          id: studentId,
+          name: `${student.user.first_name} ${student.user.last_name}`,
+          attendance_rate: data.attendance_rate || 0,
+          class: student.school_class || 'Unknown',
+          email: student.user.email || 'N/A'
         })
+        setShowStudentDetails(true)
       } else {
         throw new Error(response.message)
       }
@@ -102,6 +124,58 @@ export const StudentDashboard = memo(function StudentDashboard() {
         description: error.message || "Failed to load student details.",
       })
     }
+  }
+
+  const handleViewAssignmentDetails = (assignment: any) => {
+    setSelectedAssignment(assignment)
+    setShowAssignmentDetails(true)
+  }
+
+  const handleSendMessageToStudent = (student: any) => {
+    setMessageRecipient(student)
+    setMessageData({
+      subject: '',
+      message: '',
+      recipient_id: student.user.id.toString(),
+      recipient_name: `${student.user.first_name} ${student.user.last_name}`
+    })
+    setShowMessageComposer(true)
+  }
+
+  const handleSendMessage = () => {
+    if (!messageData.subject || !messageData.message) {
+      toast({
+        variant: "destructive",
+        title: "Validation Error",
+        description: "Please fill in subject and message",
+      })
+      return
+    }
+
+    toast({
+      title: "Message Sent Successfully",
+      description: `Message sent to ${messageData.recipient_name}`,
+    })
+
+    setMessageData({
+      subject: '',
+      message: '',
+      recipient_id: '',
+      recipient_name: ''
+    })
+    setShowMessageComposer(false)
+    setMessageRecipient(null)
+  }
+
+  const handleCancelMessage = () => {
+    setMessageData({
+      subject: '',
+      message: '',
+      recipient_id: '',
+      recipient_name: ''
+    })
+    setShowMessageComposer(false)
+    setMessageRecipient(null)
   }
 
   // --- State for Live API Data ---
@@ -440,12 +514,23 @@ export const StudentDashboard = memo(function StudentDashboard() {
                           <p className="text-sm text-muted-foreground">Class {student.school_class}</p>
                         </div>
                       </div>
-                      <Button variant="outline" size="sm" onClick={() => handleViewStudentDetails(student.user.id)} className="
+                      <div className="flex gap-2">
+                        <Button variant="outline" size="sm" onClick={() => handleViewStudentDetails(student.user.id)} className="
     px-4 py-2 rounded-lg
     text-black dark:text-white
     hover:text-black dark:hover:text-white
     hover:bg-blue-500 dark:hover:bg-blue-600
   ">View Details</Button>
+                        <Button variant="outline" size="sm" onClick={() => handleSendMessageToStudent(student)} className="
+    px-4 py-2 rounded-lg
+    text-black dark:text-white
+    hover:text-black dark:hover:text-white
+    hover:bg-green-500 dark:hover:bg-green-600
+  ">
+                          <Send className="h-4 w-4 mr-1" />
+                          Message
+                        </Button>
+                      </div>
                     </div>
                   ))}
                 </div>
@@ -532,7 +617,7 @@ export const StudentDashboard = memo(function StudentDashboard() {
     text-black dark:text-white
     hover:text-black dark:hover:text-white
     hover:bg-blue-500 dark:hover:bg-blue-600
-  ">
+  " onClick={() => handleViewAssignmentDetails({title: 'Mathematics Chapter 5 - Algebra', description: 'Complete algebra exercises', due_date: 'Dec 15, 2024', subject: 'Mathematics', status: 'Completed'})}>
                           <Eye className="h-4 w-4 mr-1" />
                           View
                         </Button>
@@ -560,7 +645,7 @@ export const StudentDashboard = memo(function StudentDashboard() {
     text-black dark:text-white
     hover:text-black dark:hover:text-white
     hover:bg-blue-500 dark:hover:bg-blue-600
-  ">
+  " onClick={() => handleViewAssignmentDetails({title: 'Science Lab Report - Chemical Reactions', description: 'Complete lab report on chemical reactions', due_date: 'Dec 18, 2024', subject: 'Science', status: 'Pending'})}>
                           <Eye className="h-4 w-4 mr-1" />
                           View
                         </Button>
@@ -581,6 +666,156 @@ export const StudentDashboard = memo(function StudentDashboard() {
           </TabsContent>
         </Tabs>
       </main>
+
+      {/* Class Details Modal */}
+      {showClassDetails && selectedClass && (
+        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
+          <div className="bg-white dark:bg-slate-800 rounded-lg p-6 w-full max-w-md mx-4">
+            <h3 className="text-lg font-semibold mb-4">Class Details</h3>
+            <div className="space-y-3">
+              <div>
+                <label className="block text-sm font-medium text-gray-600">Class Name</label>
+                <p className="text-lg font-semibold">{selectedClass.name}</p>
+              </div>
+              <div>
+                <label className="block text-sm font-medium text-gray-600">Total Students</label>
+                <p>{selectedClass.total_students}</p>
+              </div>
+              <div>
+                <label className="block text-sm font-medium text-gray-600">Teacher</label>
+                <p>{selectedClass.teacher?.first_name} {selectedClass.teacher?.last_name}</p>
+              </div>
+              <div>
+                <label className="block text-sm font-medium text-gray-600">Description</label>
+                <p>{selectedClass.description}</p>
+              </div>
+            </div>
+            <div className="flex gap-2 mt-6">
+              <Button onClick={() => setShowClassDetails(false)} className="flex-1">
+                Close
+              </Button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Student Details Modal */}
+      {showStudentDetails && selectedStudent && (
+        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
+          <div className="bg-white dark:bg-slate-800 rounded-lg p-6 w-full max-w-md mx-4">
+            <h3 className="text-lg font-semibold mb-4">Student Details</h3>
+            <div className="space-y-3">
+              <div>
+                <label className="block text-sm font-medium text-gray-600">Name</label>
+                <p className="text-lg font-semibold">{selectedStudent.name}</p>
+              </div>
+              <div>
+                <label className="block text-sm font-medium text-gray-600">Class</label>
+                <p>{selectedStudent.class}</p>
+              </div>
+              <div>
+                <label className="block text-sm font-medium text-gray-600">Attendance Rate</label>
+                <p>{selectedStudent.attendance_rate}%</p>
+              </div>
+              <div>
+                <label className="block text-sm font-medium text-gray-600">Email</label>
+                <p>{selectedStudent.email}</p>
+              </div>
+            </div>
+            <div className="flex gap-2 mt-6">
+              <Button onClick={() => setShowStudentDetails(false)} className="flex-1">
+                Close
+              </Button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Assignment Details Modal */}
+      {showAssignmentDetails && selectedAssignment && (
+        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
+          <div className="bg-white dark:bg-slate-800 rounded-lg p-6 w-full max-w-md mx-4">
+            <h3 className="text-lg font-semibold mb-4">Assignment Details</h3>
+            <div className="space-y-3">
+              <div>
+                <label className="block text-sm font-medium text-gray-600">Title</label>
+                <p className="text-lg font-semibold">{selectedAssignment.title}</p>
+              </div>
+              <div>
+                <label className="block text-sm font-medium text-gray-600">Subject</label>
+                <p>{selectedAssignment.subject}</p>
+              </div>
+              <div>
+                <label className="block text-sm font-medium text-gray-600">Description</label>
+                <p>{selectedAssignment.description}</p>
+              </div>
+              <div>
+                <label className="block text-sm font-medium text-gray-600">Due Date</label>
+                <p>{selectedAssignment.due_date}</p>
+              </div>
+              <div>
+                <label className="block text-sm font-medium text-gray-600">Status</label>
+                <Badge variant={selectedAssignment.status === 'Completed' ? 'default' : 'secondary'}>
+                  {selectedAssignment.status}
+                </Badge>
+              </div>
+            </div>
+            <div className="flex gap-2 mt-6">
+              <Button onClick={() => setShowAssignmentDetails(false)} className="flex-1">
+                Close
+              </Button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Send Message Modal */}
+      {showMessageComposer && (
+        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
+          <div className="bg-white dark:bg-slate-800 rounded-lg p-6 w-full max-w-md mx-4">
+            <h3 className="text-lg font-semibold mb-4">Send Message</h3>
+            <div className="space-y-4">
+              <div>
+                <label className="block text-sm font-medium mb-1">To</label>
+                <input
+                  type="text"
+                  className="w-full p-2 border rounded-lg bg-gray-100"
+                  value={messageData.recipient_name}
+                  readOnly
+                />
+              </div>
+              <div>
+                <label className="block text-sm font-medium mb-1">Subject</label>
+                <input
+                  type="text"
+                  className="w-full p-2 border rounded-lg"
+                  value={messageData.subject}
+                  onChange={(e) => setMessageData({...messageData, subject: e.target.value})}
+                  placeholder="Message subject"
+                />
+              </div>
+              <div>
+                <label className="block text-sm font-medium mb-1">Message</label>
+                <textarea
+                  className="w-full p-2 border rounded-lg"
+                  rows={4}
+                  value={messageData.message}
+                  onChange={(e) => setMessageData({...messageData, message: e.target.value})}
+                  placeholder="Type your message here..."
+                />
+              </div>
+            </div>
+            <div className="flex gap-2 mt-6">
+              <Button onClick={handleSendMessage} className="flex-1">
+                Send Message
+              </Button>
+              <Button variant="outline" onClick={handleCancelMessage} className="flex-1">
+                Cancel
+              </Button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   )
 })
