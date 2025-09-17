@@ -198,34 +198,9 @@ export const StudentDashboard = memo(function StudentDashboard() {
   }
 
   return (
-    <div className="flex flex-col lg:flex-row gap-6">
-      {/* Notification Alert Banner */}
-      <div className="w-full mb-4">
-        <div className="bg-gradient-to-r from-yellow-50 to-orange-50 dark:from-yellow-900/20 dark:to-orange-900/20 border border-yellow-200 dark:border-yellow-800 rounded-lg p-4">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-3">
-              <div className="p-2 bg-yellow-500 rounded-full">
-                <Bell className="h-4 w-4 text-white" />
-              </div>
-              <div>
-                <h4 className="font-semibold text-yellow-800 dark:text-yellow-200">You have 3 unread notifications</h4>
-                <p className="text-sm text-yellow-700 dark:text-yellow-300">Check your notifications for important updates</p>
-              </div>
-            </div>
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => setActiveTab("notifications")}
-              className="border-yellow-300 text-yellow-700 hover:bg-yellow-100 dark:border-yellow-600 dark:text-yellow-300 dark:hover:bg-yellow-900/30"
-            >
-              View Notifications
-            </Button>
-          </div>
-        </div>
-      </div>
-
+    <div className="flex flex-row gap-6">
       {/* Left Sidebar for Student Tools */}
-      <aside className="w-full lg:w-64 lg:flex-shrink-0 animate-slide-up">
+      <aside className="w-64 flex-shrink-0 animate-slide-up">
         <Card className="h-full backdrop-blur-sm bg-white/90 dark:bg-slate-800/90 border border-white/60 dark:border-slate-200/20 shadow-xl">
           <CardHeader className="pb-4 bg-gradient-to-r from-blue-50 to-purple-50 dark:from-slate-800 dark:to-slate-700 rounded-t-lg">
             <CardTitle className="text-lg font-semibold flex items-center gap-3 text-foreground">
@@ -437,6 +412,31 @@ export const StudentDashboard = memo(function StudentDashboard() {
 
       {/* Main Content Area */}
       <main className="flex-1 space-y-6">
+        {/* Notification Alert Banner */}
+        <div className="w-full">
+          <div className="bg-gradient-to-r from-yellow-50 to-orange-50 dark:from-yellow-900/20 dark:to-orange-900/20 border border-yellow-200 dark:border-yellow-800 rounded-lg p-4">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-3">
+                <div className="p-2 bg-yellow-500 rounded-full">
+                  <Bell className="h-4 w-4 text-white" />
+                </div>
+                <div>
+                  <h4 className="font-semibold text-yellow-800 dark:text-yellow-200">You have 3 unread notifications</h4>
+                  <p className="text-sm text-yellow-700 dark:text-yellow-300">Check your notifications for important updates</p>
+                </div>
+              </div>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => setActiveTab("notifications")}
+                className="border-yellow-300 text-yellow-700 hover:bg-yellow-100 dark:border-yellow-600 dark:text-yellow-300 dark:hover:bg-yellow-900/30"
+              >
+                View Notifications
+              </Button>
+            </div>
+          </div>
+        </div>
+
         {/* Main Content Tabs */}
         <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-6 animate-slide-up" style={{ animationDelay: '0.6s' }}>
           <TabsContent value="overview" className="space-y-4">
