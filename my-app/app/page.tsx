@@ -10,7 +10,7 @@ import { api } from "@/lib/api"
 import { useToast } from "@/hooks/use-toast"
 
 // Lazy load dashboard components for better performance
-const PrincipalDashboard = lazy(() => import("@/components/principal-dashboard").then(mod => ({ default: mod.PrincipalDashboard })))
+const PrincipalDashboard = lazy(() => import("@/components/principal-dashboard").then(mod => ({ default: mod.default })))
 const TeacherDashboard = lazy(() => import("@/components/teacher-dashboard").then(mod => ({ default: mod.TeacherDashboard })))
 const StudentDashboard = lazy(() => import("@/components/student-dashboard").then(mod => ({ default: mod.StudentDashboard })))
 

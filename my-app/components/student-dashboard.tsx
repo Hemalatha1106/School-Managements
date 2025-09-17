@@ -1,5 +1,4 @@
-"use client"
-
+"use client";
 import { useState, useEffect, useMemo, memo } from "react"
 import { useAuth } from "@/lib/auth-context"
 import { api, apiClient } from "@/lib/api"
