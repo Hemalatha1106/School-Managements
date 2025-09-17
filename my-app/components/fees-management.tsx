@@ -117,7 +117,7 @@ export function FeesManagement({ userRole }: FeesManagementProps) {
         ? await api.fees.createFee(parseInt(feeFormData.target_id), parseFloat(feeFormData.amount), feeFormData.due_date)
         : await api.fees.createClassFee(parseInt(feeFormData.target_id), parseFloat(feeFormData.amount), feeFormData.due_date);
       if (response.success) {
-        toast({ title: "Success", description: response.data.message || "Fee action successful." });
+        toast({ title: "Success", description: (response.data as any)?.message || "Fee action successful." });
         setIsFeeDialogOpen(false);
         fetchData();
       } else { throw new Error(response.message); }
@@ -129,7 +129,7 @@ export function FeesManagement({ userRole }: FeesManagementProps) {
     setIsSubmitting(true);
     try {
       const response = await api.fees.sendReminders();
-      if (response.success) toast({ title: "Success", description: response.data.message });
+      if (response.success) toast({ title: "Success", description: (response.data as any)?.message });
       else throw new Error(response.message);
     } catch (err: any) { toast({ variant: "destructive", title: "Error", description: err.message }); }
     finally { setIsSubmitting(false); }
@@ -137,7 +137,7 @@ export function FeesManagement({ userRole }: FeesManagementProps) {
 
   const handleGenerateReport = async () => {
     try {
-      const response = await apiClient.get(`/fees/actions/?action=generate_report`);
+      const response = await apiClient.get(`/fees/actions/?action=generate_report`, { params: { action: 'generate_report' } });
       if (response.success && typeof response.data === 'string') {
         const newWindow = window.open();
         newWindow?.document.write(response.data);
@@ -202,21 +202,123 @@ export function FeesManagement({ userRole }: FeesManagementProps) {
               </div>
 
               <div className="space-y-2">
-                <h3 className="text-lg font-medium">Recent Fee Records</h3>
+                <div className="flex justify-between items-center">
+                  <h3 className="text-lg font-medium">Recent Fee Records</h3>
+                  <Button variant="outline" size="sm" onClick={() => {
+                    // Generate receipt functionality
+                    const receiptData = {
+                      studentName: currentUser?.first_name + ' ' + currentUser?.last_name,
+                      totalAmount: '₹2,500',
+                      paidAmount: '₹1,800',
+                      pendingAmount: '₹700',
+                      date: new Date().toLocaleDateString()
+                    };
+                    const receiptWindow = window.open('', '_blank');
+                    if (receiptWindow) {
+                      receiptWindow.document.write(`
+                        <html>
+                          <head>
+                            <title>Fee Receipt</title>
+                            <style>
+                              body { font-family: Arial, sans-serif; margin: 20px; }
+                              .header { text-align: center; border-bottom: 2px solid #333; padding-bottom: 10px; margin-bottom: 20px; }
+                              .details { margin: 20px 0; }
+                              .amount { font-size: 18px; font-weight: bold; }
+                              .footer { margin-top: 30px; text-align: center; font-size: 12px; color: #666; }
+                            </style>
+                          </head>
+                          <body>
+                            <div class="header">
+                              <h1>School Fee Receipt</h1>
+                              <p>Generated on: ${receiptData.date}</p>
+                            </div>
+                            <div class="details">
+                              <p><strong>Student Name:</strong> ${receiptData.studentName}</p>
+                              <p><strong>Total Fees:</strong> <span class="amount">${receiptData.totalAmount}</span></p>
+                              <p><strong>Amount Paid:</strong> <span class="amount text-green-600">${receiptData.paidAmount}</span></p>
+                              <p><strong>Pending Amount:</strong> <span class="amount text-yellow-600">${receiptData.pendingAmount}</span></p>
+                            </div>
+                            <div class="footer">
+                              <p>This is a computer-generated receipt. Please keep it for your records.</p>
+                            </div>
+                          </body>
+                        </html>
+                      `);
+                      receiptWindow.document.close();
+                      receiptWindow.print();
+                    }
+                  }}>
+                    <Download className="h-4 w-4 mr-2" />
+                    Generate Receipt
+                  </Button>
+                </div>
                 <div className="space-y-2">
                   <div className="flex justify-between items-center p-3 border rounded-lg">
                     <div>
                       <p className="font-medium">Tuition Fee - September</p>
                       <p className="text-sm text-muted-foreground">Due: Sep 30, 2025</p>
                     </div>
-                    <Badge className="bg-green-100 text-green-800">Paid</Badge>
+                    <div className="flex items-center gap-2">
+                      <Badge className="bg-green-100 text-green-800">Paid</Badge>
+                      <Button variant="outline" size="sm" onClick={() => {
+                        const receiptWindow = window.open('', '_blank');
+                        if (receiptWindow) {
+                          receiptWindow.document.write(`
+                            <html>
+                              <head>
+                                <title>Payment Receipt - Tuition Fee</title>
+                                <style>
+                                  body { font-family: Arial, sans-serif; margin: 20px; }
+                                  .header { text-align: center; border-bottom: 2px solid #333; padding-bottom: 10px; margin-bottom: 20px; }
+                                  .details { margin: 20px 0; }
+                                  .amount { font-size: 18px; font-weight: bold; color: green; }
+                                  .footer { margin-top: 30px; text-align: center; font-size: 12px; color: #666; }
+                                </style>
+                              </head>
+                              <body>
+                                <div class="header">
+                                  <h1>Payment Receipt</h1>
+                                  <h2>Tuition Fee - September</h2>
+                                </div>
+                                <div class="details">
+                                  <p><strong>Student Name:</strong> ${currentUser?.first_name} ${currentUser?.last_name}</p>
+                                  <p><strong>Fee Type:</strong> Tuition Fee</p>
+                                  <p><strong>Amount Paid:</strong> <span class="amount">₹1,500</span></p>
+                                  <p><strong>Payment Date:</strong> Sep 15, 2025</p>
+                                  <p><strong>Due Date:</strong> Sep 30, 2025</p>
+                                  <p><strong>Status:</strong> Paid</p>
+                                </div>
+                                <div class="footer">
+                                  <p>Thank you for your payment. This receipt serves as proof of payment.</p>
+                                </div>
+                              </body>
+                            </html>
+                          `);
+                          receiptWindow.document.close();
+                        }
+                      }}>
+                        <Eye className="h-4 w-4 mr-1" />
+                        View Receipt
+                      </Button>
+                    </div>
                   </div>
                   <div className="flex justify-between items-center p-3 border rounded-lg">
                     <div>
                       <p className="font-medium">Library Fee</p>
                       <p className="text-sm text-muted-foreground">Due: Oct 15, 2025</p>
                     </div>
-                    <Badge className="bg-yellow-100 text-yellow-800">Pending</Badge>
+                    <div className="flex items-center gap-2">
+                      <Badge className="bg-yellow-100 text-yellow-800">Pending</Badge>
+                      <Button variant="outline" size="sm" onClick={() => {
+                        toast({
+                          title: "Payment Required",
+                          description: "This fee is still pending. Please contact the accounts department to make payment.",
+                        });
+                      }}>
+                        <Send className="h-4 w-4 mr-1" />
+                        Pay Now
+                      </Button>
+                    </div>
                   </div>
                 </div>
               </div>

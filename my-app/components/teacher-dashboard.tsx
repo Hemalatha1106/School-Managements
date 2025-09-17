@@ -36,7 +36,7 @@ import { FeesManagement } from "./fees-management"
 interface SchoolClass {
   id: number
   name: string
-  students: any[] // The backend `SchoolClass` model doesn't have a direct students field, so this might be empty
+  students: any[] // The backend SchoolClass model doesn't have a direct students field, so this might be empty
 }
 
 interface StudentFromAPI {
@@ -56,28 +56,7 @@ interface TeacherStats {
 export function TeacherDashboard() {
   const { user: currentUser } = useAuth()
   const { toast } = useToast()
-  const [activeTab, setActiveTab] = useState("overview")
-  const [showCreateAssignmentForm, setShowCreateAssignmentForm] = useState(false)
-  const [showAssignmentDetails, setShowAssignmentDetails] = useState(false)
-  const [showEditAssignmentForm, setShowEditAssignmentForm] = useState(false)
-  const [showMessageComposer, setShowMessageComposer] = useState(false)
-  const [selectedAssignment, setSelectedAssignment] = useState<any>(null)
-  const [selectedStudent, setSelectedStudent] = useState<any>(null)
-  const [messageRecipient, setMessageRecipient] = useState<any>(null)
-  const [newAssignment, setNewAssignment] = useState({
-    title: '',
-    description: '',
-    due_date: '',
-    class_id: '',
-    subject: '',
-    total_marks: 100
-  })
-  const [messageData, setMessageData] = useState({
-    subject: '',
-    message: '',
-    recipient_id: '',
-    recipient_name: ''
-  })
+  const [activeTab, setActiveTab] = useState("dashboard") // <-- Set default to "dashboard"
 
   const handleHealthCheck = async () => {
     try {
@@ -140,202 +119,6 @@ export function TeacherDashboard() {
         description: error.message || "Failed to load student details.",
       })
     }
-  }
-
-  const handleCreateAssignment = () => {
-    toast({
-      title: "Create Assignment",
-      description: "Opening assignment creation form...",
-    })
-    // In a real implementation, this would open a modal or navigate to assignment creation page
-  }
-
-  const handleViewAssignment = (assignmentId: string) => {
-    toast({
-      title: "View Assignment",
-      description: `Opening assignment ${assignmentId} details...`,
-    })
-    // In a real implementation, this would open assignment details modal/page
-  }
-
-  const handleEditAssignment = (assignmentId: string) => {
-    toast({
-      title: "Edit Assignment",
-      description: `Opening assignment ${assignmentId} for editing...`,
-    })
-    // In a real implementation, this would open assignment edit modal/page
-  }
-
-  const handleDownloadSubmission = (submissionId: string) => {
-    toast({
-      title: "Download Submission",
-      description: `Downloading submission ${submissionId}...`,
-    })
-    // In a real implementation, this would trigger file download
-  }
-
-  const handleGradeSubmission = (submissionId: string) => {
-    toast({
-      title: "Grade Submission",
-      description: `Opening grading interface for submission ${submissionId}...`,
-    })
-    // In a real implementation, this would open grading modal/interface
-  }
-
-  const handleCreateAssignmentClick = () => {
-    setShowCreateAssignmentForm(true)
-  }
-
-  const handleSaveNewAssignment = () => {
-    if (!newAssignment.title || !newAssignment.description || !newAssignment.due_date || !newAssignment.class_id) {
-      toast({
-        variant: "destructive",
-        title: "Validation Error",
-        description: "Please fill in all required fields",
-      })
-      return
-    }
-
-    // Here you would typically make an API call to create the assignment
-    toast({
-      title: "Assignment Created Successfully",
-      description: `"${newAssignment.title}" has been created and assigned to the selected class`,
-    })
-
-    // Reset form
-    setNewAssignment({
-      title: '',
-      description: '',
-      due_date: '',
-      class_id: '',
-      subject: '',
-      total_marks: 100
-    })
-    setShowCreateAssignmentForm(false)
-  }
-
-  const handleCancelCreateAssignment = () => {
-    setNewAssignment({
-      title: '',
-      description: '',
-      due_date: '',
-      class_id: '',
-      subject: '',
-      total_marks: 100
-    })
-    setShowCreateAssignmentForm(false)
-  }
-
-  const handleViewAssignmentDetails = (assignment: any) => {
-    setSelectedAssignment(assignment)
-    setShowAssignmentDetails(true)
-  }
-
-  const handleEditAssignmentClick = (assignment: any) => {
-    setSelectedAssignment(assignment)
-    setNewAssignment({
-      title: assignment.title || '',
-      description: assignment.description || '',
-      due_date: assignment.due_date || '',
-      class_id: assignment.class_id || '',
-      subject: assignment.subject || '',
-      total_marks: assignment.total_marks || 100
-    })
-    setShowEditAssignmentForm(true)
-  }
-
-  const handleSaveEditedAssignment = () => {
-    if (!newAssignment.title || !newAssignment.description || !newAssignment.due_date) {
-      toast({
-        variant: "destructive",
-        title: "Validation Error",
-        description: "Please fill in all required fields",
-      })
-      return
-    }
-
-    toast({
-      title: "Assignment Updated Successfully",
-      description: `"${newAssignment.title}" has been updated`,
-    })
-
-    setShowEditAssignmentForm(false)
-    setSelectedAssignment(null)
-  }
-
-  const handleCancelEditAssignment = () => {
-    setShowEditAssignmentForm(false)
-    setSelectedAssignment(null)
-    setNewAssignment({
-      title: '',
-      description: '',
-      due_date: '',
-      class_id: '',
-      subject: '',
-      total_marks: 100
-    })
-  }
-
-  const handleDownloadSubmissionClick = (studentId: number, assignmentId: number) => {
-    // Simulate download
-    toast({
-      title: "Download Started",
-      description: "Assignment submission is being downloaded",
-    })
-  }
-
-  const handleGradeSubmissionClick = (studentId: number, assignmentId: number) => {
-    toast({
-      title: "Grade Assignment",
-      description: "Opening grading interface for student submission",
-    })
-  }
-
-  const handleSendMessageToStudent = (student: any) => {
-    setMessageRecipient(student)
-    setMessageData({
-      subject: '',
-      message: '',
-      recipient_id: student.user.id.toString(),
-      recipient_name: `${student.user.first_name} ${student.user.last_name}`
-    })
-    setShowMessageComposer(true)
-  }
-
-  const handleSendMessage = () => {
-    if (!messageData.subject || !messageData.message) {
-      toast({
-        variant: "destructive",
-        title: "Validation Error",
-        description: "Please fill in subject and message",
-      })
-      return
-    }
-
-    toast({
-      title: "Message Sent Successfully",
-      description: `Message sent to ${messageData.recipient_name}`,
-    })
-
-    setMessageData({
-      subject: '',
-      message: '',
-      recipient_id: '',
-      recipient_name: ''
-    })
-    setShowMessageComposer(false)
-    setMessageRecipient(null)
-  }
-
-  const handleCancelMessage = () => {
-    setMessageData({
-      subject: '',
-      message: '',
-      recipient_id: '',
-      recipient_name: ''
-    })
-    setShowMessageComposer(false)
-    setMessageRecipient(null)
   }
 
   const handleMarkTaskCompleted = async (taskId: number) => {
@@ -410,7 +193,11 @@ export function TeacherDashboard() {
         // Fetch all required data in parallel for performance
         const [classesRes, studentsRes, tasksRes, todayTasksRes] = await Promise.all([
           api.teachers.classes(currentUser.id),
-          apiClient.get(`/teachers/${currentUser.id}/students/`, { params: { action: 'list' } }),
+          apiClient.get(`/teachers/${currentUser.id}/students/`, {
+            params: {
+              action: ""
+            }
+          }),
           api.tasks.list(),
           api.tasks.todayTasks(),
         ])
@@ -493,6 +280,22 @@ export function TeacherDashboard() {
           </CardHeader>
           <CardContent className="p-4">
             <div className="space-y-2">
+              <Button
+                variant="outline"
+                className="w-full h-12 flex items-center gap-3 justify-start
+                           m-2
+                           bg-white/10 dark:bg-white/5
+                           hover:bg-gradient-to-r hover:from-cyan-50 hover:to-blue-50
+                           dark:hover:from-cyan-900/20 dark:hover:to-blue-900/20
+                           transition-all duration-300 border-2
+                           hover:border-cyan-300 dark:hover:border-cyan-600
+                           font-medium text-black dark:text-white hover:text-black"
+                onClick={() => setActiveTab("dashboard")}
+              >
+                <BarChart3 className="h-4 w-4 text-cyan-600" />
+                <span className="text-sm font-medium">Dashboard</span>
+              </Button>
+
               <Button
                 variant="outline"
                 className="w-full h-12 flex items-center gap-3 justify-start
@@ -597,7 +400,7 @@ export function TeacherDashboard() {
       <main className="flex-1 space-y-6">
         {/* Main Content Tabs */}
         <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-6 animate-slide-up" style={{ animationDelay: '0.6s' }}>
-          <TabsContent value="overview" className="space-y-4">
+          <TabsContent value="dashboard" className="space-y-4">
             {/* Stats Overview - Only visible in this tab */}
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 animate-fade-in">
               <Card className="group hover:scale-105 transition-all duration-300 border-0 shadow-xl bg-gradient-to-br from-blue-500 to-purple-600 text-white">
@@ -668,6 +471,61 @@ export function TeacherDashboard() {
                 </CardContent>
               </Card>
             </div>
+            {/* Quick Links */}
+            <div className="mt-8 grid grid-cols-1 md:grid-cols-1 gap-8 w-full">
+              <Card className="border-0 shadow-lg bg-transparent w-full">
+              <CardHeader className="pb-2">
+                <CardTitle className="text-blue-700 dark:text-blue-300 text-lg font-bold flex items-center gap-2">
+                <BarChart3 className="h-5 w-5 text-blue-500" /> Quick Access
+                </CardTitle>
+                <CardDescription className="text-sm text-muted-foreground">Jump to important sections</CardDescription>
+              </CardHeader>
+              <CardContent>
+                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-10 w-full">
+                <div className="border-l-4 border-blue-500 bg-white dark:bg-slate-900 rounded-lg shadow group hover:shadow-lg transition-all duration-200 cursor-pointer border border-blue-100 dark:border-blue-900 hover:bg-blue-50 dark:hover:bg-blue-950 hover:border-blue-400 dark:hover:border-blue-400" onClick={() => setActiveTab('classes')}>
+                  <div className="flex flex-col items-center py-6 px-6">
+                  <div className="p-3 bg-blue-100 dark:bg-blue-900 rounded-full mb-2">
+                    <BookOpen className="h-8 w-8 text-blue-600" />
+                  </div>
+                  <span className="text-lg font-bold text-blue-700 dark:text-blue-300">My Classes</span>
+                  </div>
+                </div>
+                <div className="border-l-4 border-green-500 bg-white dark:bg-slate-900 rounded-lg shadow group hover:shadow-lg transition-all duration-200 cursor-pointer border border-green-100 dark:border-green-900 hover:bg-green-50 dark:hover:bg-green-950 hover:border-green-400 dark:hover:border-green-400" onClick={() => setActiveTab('students')}>
+                  <div className="flex flex-col items-center py-6 px-6">
+                  <div className="p-3 bg-green-100 dark:bg-green-900 rounded-full mb-2">
+                    <Users className="h-8 w-8 text-green-600" />
+                  </div>
+                  <span className="text-lg font-bold text-green-700 dark:text-green-300">Students</span>
+                  </div>
+                </div>
+                <div className="border-l-4 border-purple-500 bg-white dark:bg-slate-900 rounded-lg shadow group hover:shadow-lg transition-all duration-200 cursor-pointer border border-purple-100 dark:border-purple-900 hover:bg-purple-50 dark:hover:bg-purple-950 hover:border-purple-400 dark:hover:border-purple-400" onClick={() => setActiveTab('tasks')}>
+                  <div className="flex flex-col items-center py-6 px-6">
+                  <div className="p-3 bg-purple-100 dark:bg-purple-900 rounded-full mb-2">
+                    <Clock className="h-8 w-8 text-purple-600" />
+                  </div>
+                  <span className="text-lg font-bold text-purple-700 dark:text-purple-300">Tasks</span>
+                  </div>
+                </div>
+                <div className="border-l-4 border-orange-500 bg-white dark:bg-slate-900 rounded-lg shadow group hover:shadow-lg transition-all duration-200 cursor-pointer border border-orange-100 dark:border-orange-900 hover:bg-orange-50 dark:hover:bg-orange-950 hover:border-orange-400 dark:hover:border-orange-400" onClick={() => setActiveTab('assignments')}>
+                  <div className="flex flex-col items-center py-6 px-6">
+                  <div className="p-3 bg-orange-100 dark:bg-orange-900 rounded-full mb-2">
+                    <FileText className="h-8 w-8 text-orange-600" />
+                  </div>
+                  <span className="text-lg font-bold text-orange-700 dark:text-orange-300">Assignments</span>
+                  </div>
+                </div>
+                <div className="border-l-4 border-indigo-500 bg-white dark:bg-slate-900 rounded-lg shadow group hover:shadow-lg transition-all duration-200 cursor-pointer border border-indigo-100 dark:border-indigo-900 hover:bg-indigo-50 dark:hover:bg-indigo-950 hover:border-indigo-400 dark:hover:border-indigo-400" onClick={() => setActiveTab('timetable')}>
+                  <div className="flex flex-col items-center py-6 px-6">
+                  <div className="p-3 bg-indigo-100 dark:bg-indigo-900 rounded-full mb-2">
+                    <Calendar className="h-8 w-8 text-indigo-600" />
+                  </div>
+                  <span className="text-lg font-bold text-indigo-700 dark:text-indigo-300">Schedule</span>
+                  </div>
+                </div>
+                </div>
+              </CardContent>
+              </Card>
+            </div>
           </TabsContent>
 
           <TabsContent value="classes" className="space-y-4">
@@ -681,7 +539,8 @@ export function TeacherDashboard() {
                     <Button size="sm" variant="outline" className="w-full px-4 py-2 rounded-lg
     text-black dark:text-white
     hover:text-black dark:hover:text-white 
-    hover:bg-blue-500 dark:hover:bg-blue-600"
+    hover:bg-blue-500 dark:hover:bg-blue-600
+    border border-blue-300 dark:border-blue-600 mb-4 flex items-center justify-center"
      onClick={() => handleViewClassDetails(classItem.id)}>
                         <FileText className="h-4 w-4 mr-2" /> View Class Details
                       </Button>My Classes
@@ -830,7 +689,7 @@ export function TeacherDashboard() {
                   <h2 className="text-2xl font-bold">Assignment Management</h2>
                   <p className="text-muted-foreground">Create and manage assignments for your classes</p>
                 </div>
-                <Button className="bg-gradient-to-r from-gradient-primary to-gradient-secondary hover:from-gradient-primary/90 hover:to-gradient-secondary/90" onClick={handleCreateAssignmentClick}>
+                <Button className="bg-gradient-to-r from-gradient-primary to-gradient-secondary hover:from-gradient-primary/90 hover:to-gradient-secondary/90">
                   <Plus className="h-4 w-4 mr-2" />
                   Create Assignment
                 </Button>
@@ -903,18 +762,18 @@ export function TeacherDashboard() {
                         <Button variant="outline" size="sm" className="
     px-4 py-2 rounded-lg
     text-black dark:text-white
-    hover:text-black dark:hover:text-white
+    hover:text-black dark:hover:text-white 
     hover:bg-blue-500 dark:hover:bg-blue-600
-  " onClick={() => handleViewAssignmentDetails({title: 'Mathematics Chapter 5 - Algebra', description: 'Complete algebra exercises', due_date: 'Dec 15, 2024', class_id: '10-A', subject: 'Mathematics', total_marks: 100})}>
+  ">
                           <Eye className="h-4 w-4 mr-1" />
                           View
                         </Button>
                         <Button variant="outline" size="sm" className="
     px-4 py-2 rounded-lg
     text-black dark:text-white
-    hover:text-black dark:hover:text-white
+    hover:text-black dark:hover:text-white 
     hover:bg-blue-500 dark:hover:bg-blue-600
-  " onClick={() => handleEditAssignmentClick({title: 'Mathematics Chapter 5 - Algebra', description: 'Complete algebra exercises', due_date: 'Dec 15, 2024', class_id: '10-A', subject: 'Mathematics', total_marks: 100})}>
+  ">
                           <Edit className="h-4 w-4 mr-1" />
                           Edit
                         </Button>
@@ -940,18 +799,18 @@ export function TeacherDashboard() {
                         <Button variant="outline" size="sm" className="
     px-4 py-2 rounded-lg
     text-black dark:text-white
-    hover:text-black dark:hover:text-white
+    hover:text-black dark:hover:text-white 
     hover:bg-blue-500 dark:hover:bg-blue-600
-  " onClick={() => handleViewAssignmentDetails({title: 'Science Lab Report - Chemical Reactions', description: 'Complete lab report on chemical reactions', due_date: 'Dec 18, 2024', class_id: '9-B', subject: 'Science', total_marks: 100})}>
+  ">
                           <Eye className="h-4 w-4 mr-1" />
                           View
                         </Button>
                         <Button variant="outline" size="sm" className="
     px-4 py-2 rounded-lg
     text-black dark:text-white
-    hover:text-black dark:hover:text-white
+    hover:text-black dark:hover:text-white 
     hover:bg-blue-500 dark:hover:bg-blue-600
-  " onClick={() => handleEditAssignmentClick({title: 'Science Lab Report - Chemical Reactions', description: 'Complete lab report on chemical reactions', due_date: 'Dec 18, 2024', class_id: '9-B', subject: 'Science', total_marks: 100})}>
+  ">
                           <Edit className="h-4 w-4 mr-1" />
                           Edit
                         </Button>
@@ -977,18 +836,18 @@ export function TeacherDashboard() {
                         <Button variant="outline" size="sm" className="
     px-4 py-2 rounded-lg
     text-black dark:text-white
-    hover:text-black dark:hover:text-white
+    hover:text-black dark:hover:text-white 
     hover:bg-blue-500 dark:hover:bg-blue-600
-  " onClick={() => handleViewAssignmentDetails({title: 'English Literature Essay', description: 'Write an essay on English literature', due_date: 'Dec 20, 2024', class_id: '10-A', subject: 'English', total_marks: 100})}>
+  ">
                           <Eye className="h-4 w-4 mr-1" />
                           View
                         </Button>
                         <Button variant="outline" size="sm" className="
     px-4 py-2 rounded-lg
     text-black dark:text-white
-    hover:text-black dark:hover:text-white
+    hover:text-black dark:hover:text-white 
     hover:bg-blue-500 dark:hover:bg-blue-600
-  " onClick={() => handleEditAssignmentClick({title: 'English Literature Essay', description: 'Write an essay on English literature', due_date: 'Dec 20, 2024', class_id: '10-A', subject: 'English', total_marks: 100})}>
+  ">
                           <Edit className="h-4 w-4 mr-1" />
                           Edit
                         </Button>
@@ -1021,13 +880,13 @@ export function TeacherDashboard() {
                         <Button variant="outline" size="sm" className="
     px-4 py-2 rounded-lg
     text-black dark:text-white
-    hover:text-black dark:hover:text-white
+    hover:text-black dark:hover:text-white 
     hover:bg-blue-500 dark:hover:bg-blue-600
-  " onClick={() => handleDownloadSubmissionClick(1, 1)}>
+  ">
                           <Download className="h-4 w-4 mr-1" />
                           Download
                         </Button>
-                        <Button size="sm" className="bg-gradient-to-r from-gradient-primary to-gradient-secondary" onClick={() => handleGradeSubmissionClick(1, 1)}>
+                        <Button size="sm" className="bg-gradient-to-r from-gradient-primary to-gradient-secondary">
                           Grade
                         </Button>
                       </div>
@@ -1048,13 +907,13 @@ export function TeacherDashboard() {
                         <Button variant="outline" size="sm" className="
     px-4 py-2 rounded-lg
     text-black dark:text-white
-    hover:text-black dark:hover:text-white
+    hover:text-black dark:hover:text-white 
     hover:bg-blue-500 dark:hover:bg-blue-600
-  " onClick={() => handleDownloadSubmissionClick(2, 2)}>
+  ">
                           <Download className="h-4 w-4 mr-1" />
                           Download
                         </Button>
-                        <Button size="sm" className="bg-gradient-to-r from-gradient-primary to-gradient-secondary" onClick={() => handleGradeSubmissionClick(2, 2)}>
+                        <Button size="sm" className="bg-gradient-to-r from-gradient-primary to-gradient-secondary">
                           Grade
                         </Button>
                       </div>
@@ -1075,13 +934,13 @@ export function TeacherDashboard() {
                         <Button variant="outline" size="sm" className="
     px-4 py-2 rounded-lg
     text-black dark:text-white
-    hover:text-black dark:hover:text-white
+    hover:text-black dark:hover:text-white 
     hover:bg-blue-500 dark:hover:bg-blue-600
-  " onClick={() => handleDownloadSubmissionClick(3, 3)}>
+  ">
                           <Download className="h-4 w-4 mr-1" />
                           Download
                         </Button>
-                        <Button size="sm" className="bg-gradient-to-r from-gradient-primary to-gradient-secondary" onClick={() => handleGradeSubmissionClick(3, 3)}>
+                        <Button size="sm" className="bg-gradient-to-r from-gradient-primary to-gradient-secondary">
                           Grade
                         </Button>
                       </div>
@@ -1101,235 +960,6 @@ export function TeacherDashboard() {
           </TabsContent>
         </Tabs>
       </main>
-
-      {/* Create Assignment Form Modal */}
-      {showCreateAssignmentForm && (
-        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
-          <div className="bg-white dark:bg-slate-800 rounded-lg p-6 w-full max-w-md mx-4">
-            <h3 className="text-lg font-semibold mb-4">Create New Assignment</h3>
-            <div className="space-y-4">
-              <div>
-                <label className="block text-sm font-medium mb-1">Title</label>
-                <input
-                  type="text"
-                  className="w-full p-2 border rounded-lg"
-                  value={newAssignment.title}
-                  onChange={(e) => setNewAssignment({...newAssignment, title: e.target.value})}
-                  placeholder="Assignment title"
-                />
-              </div>
-              <div>
-                <label className="block text-sm font-medium mb-1">Description</label>
-                <textarea
-                  className="w-full p-2 border rounded-lg"
-                  rows={3}
-                  value={newAssignment.description}
-                  onChange={(e) => setNewAssignment({...newAssignment, description: e.target.value})}
-                  placeholder="Assignment description"
-                />
-              </div>
-              <div>
-                <label className="block text-sm font-medium mb-1">Class</label>
-                <select
-                  className="w-full p-2 border rounded-lg"
-                  value={newAssignment.class_id}
-                  onChange={(e) => setNewAssignment({...newAssignment, class_id: e.target.value})}
-                >
-                  <option value="">Select Class</option>
-                  {classes.map((cls) => (
-                    <option key={cls.id} value={cls.id}>{cls.name}</option>
-                  ))}
-                </select>
-              </div>
-              <div>
-                <label className="block text-sm font-medium mb-1">Subject</label>
-                <input
-                  type="text"
-                  className="w-full p-2 border rounded-lg"
-                  value={newAssignment.subject}
-                  onChange={(e) => setNewAssignment({...newAssignment, subject: e.target.value})}
-                  placeholder="Subject"
-                />
-              </div>
-              <div>
-                <label className="block text-sm font-medium mb-1">Due Date</label>
-                <input
-                  type="date"
-                  className="w-full p-2 border rounded-lg"
-                  value={newAssignment.due_date}
-                  onChange={(e) => setNewAssignment({...newAssignment, due_date: e.target.value})}
-                />
-              </div>
-              <div>
-                <label className="block text-sm font-medium mb-1">Total Marks</label>
-                <input
-                  type="number"
-                  className="w-full p-2 border rounded-lg"
-                  value={newAssignment.total_marks}
-                  onChange={(e) => setNewAssignment({...newAssignment, total_marks: parseInt(e.target.value)})}
-                  min="1"
-                  max="100"
-                />
-              </div>
-            </div>
-            <div className="flex gap-2 mt-6">
-              <Button onClick={handleSaveNewAssignment} className="flex-1">
-                Create Assignment
-              </Button>
-              <Button variant="outline" onClick={handleCancelCreateAssignment} className="flex-1">
-                Cancel
-              </Button>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* Assignment Details Modal */}
-      {showAssignmentDetails && selectedAssignment && (
-        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
-          <div className="bg-white dark:bg-slate-800 rounded-lg p-6 w-full max-w-md mx-4">
-            <h3 className="text-lg font-semibold mb-4">Assignment Details</h3>
-            <div className="space-y-3">
-              <div>
-                <label className="block text-sm font-medium text-gray-600">Title</label>
-                <p className="text-lg font-semibold">{selectedAssignment.title}</p>
-              </div>
-              <div>
-                <label className="block text-sm font-medium text-gray-600">Description</label>
-                <p>{selectedAssignment.description}</p>
-              </div>
-              <div className="grid grid-cols-2 gap-4">
-                <div>
-                  <label className="block text-sm font-medium text-gray-600">Class</label>
-                  <p>{selectedAssignment.class_id}</p>
-                </div>
-                <div>
-                  <label className="block text-sm font-medium text-gray-600">Subject</label>
-                  <p>{selectedAssignment.subject}</p>
-                </div>
-              </div>
-              <div className="grid grid-cols-2 gap-4">
-                <div>
-                  <label className="block text-sm font-medium text-gray-600">Due Date</label>
-                  <p>{selectedAssignment.due_date}</p>
-                </div>
-                <div>
-                  <label className="block text-sm font-medium text-gray-600">Total Marks</label>
-                  <p>{selectedAssignment.total_marks}</p>
-                </div>
-              </div>
-            </div>
-            <div className="flex gap-2 mt-6">
-              <Button onClick={() => setShowAssignmentDetails(false)} className="flex-1">
-                Close
-              </Button>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* Edit Assignment Form Modal */}
-      {showEditAssignmentForm && (
-        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
-          <div className="bg-white dark:bg-slate-800 rounded-lg p-6 w-full max-w-md mx-4">
-            <h3 className="text-lg font-semibold mb-4">Edit Assignment</h3>
-            <div className="space-y-4">
-              <div>
-                <label className="block text-sm font-medium mb-1">Title</label>
-                <input
-                  type="text"
-                  className="w-full p-2 border rounded-lg"
-                  value={newAssignment.title}
-                  onChange={(e) => setNewAssignment({...newAssignment, title: e.target.value})}
-                />
-              </div>
-              <div>
-                <label className="block text-sm font-medium mb-1">Description</label>
-                <textarea
-                  className="w-full p-2 border rounded-lg"
-                  rows={3}
-                  value={newAssignment.description}
-                  onChange={(e) => setNewAssignment({...newAssignment, description: e.target.value})}
-                />
-              </div>
-              <div>
-                <label className="block text-sm font-medium mb-1">Due Date</label>
-                <input
-                  type="date"
-                  className="w-full p-2 border rounded-lg"
-                  value={newAssignment.due_date}
-                  onChange={(e) => setNewAssignment({...newAssignment, due_date: e.target.value})}
-                />
-              </div>
-              <div>
-                <label className="block text-sm font-medium mb-1">Total Marks</label>
-                <input
-                  type="number"
-                  className="w-full p-2 border rounded-lg"
-                  value={newAssignment.total_marks}
-                  onChange={(e) => setNewAssignment({...newAssignment, total_marks: parseInt(e.target.value)})}
-                />
-              </div>
-            </div>
-            <div className="flex gap-2 mt-6">
-              <Button onClick={handleSaveEditedAssignment} className="flex-1">
-                Save Changes
-              </Button>
-              <Button variant="outline" onClick={handleCancelEditAssignment} className="flex-1">
-                Cancel
-              </Button>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* Send Message Modal */}
-      {showMessageComposer && (
-        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
-          <div className="bg-white dark:bg-slate-800 rounded-lg p-6 w-full max-w-md mx-4">
-            <h3 className="text-lg font-semibold mb-4">Send Message</h3>
-            <div className="space-y-4">
-              <div>
-                <label className="block text-sm font-medium mb-1">To</label>
-                <input
-                  type="text"
-                  className="w-full p-2 border rounded-lg bg-gray-100"
-                  value={messageData.recipient_name}
-                  readOnly
-                />
-              </div>
-              <div>
-                <label className="block text-sm font-medium mb-1">Subject</label>
-                <input
-                  type="text"
-                  className="w-full p-2 border rounded-lg"
-                  value={messageData.subject}
-                  onChange={(e) => setMessageData({...messageData, subject: e.target.value})}
-                  placeholder="Message subject"
-                />
-              </div>
-              <div>
-                <label className="block text-sm font-medium mb-1">Message</label>
-                <textarea
-                  className="w-full p-2 border rounded-lg"
-                  rows={4}
-                  value={messageData.message}
-                  onChange={(e) => setMessageData({...messageData, message: e.target.value})}
-                  placeholder="Type your message here..."
-                />
-              </div>
-            </div>
-            <div className="flex gap-2 mt-6">
-              <Button onClick={handleSendMessage} className="flex-1">
-                Send Message
-              </Button>
-              <Button variant="outline" onClick={handleCancelMessage} className="flex-1">
-                Cancel
-              </Button>
-            </div>
-          </div>
-        </div>
-      )}
     </div>
   )
 }

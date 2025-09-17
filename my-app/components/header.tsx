@@ -2,14 +2,24 @@
 
 import { ThemeToggle } from "./theme-provider"
 import { Button } from "./ui/button"
-import { GraduationCap, LogOut } from "lucide-react"
+import { Badge } from "./ui/badge"
+import { Popover, PopoverContent, PopoverTrigger } from "./ui/popover"
+import { GraduationCap, LogOut, Bell, AlertCircle, Calendar, DollarSign } from "lucide-react"
 import { useAuth } from "@/lib/auth-context"
+import { useState } from "react"
 
 export function Header() {
   const { user, logout } = useAuth()
+  const [unreadNotifications] = useState(3) // Mock unread count
 
   const handleLogout = async () => {
     await logout()
+  }
+
+  const handleNotificationClick = () => {
+    // For now, just show a toast or could navigate to notifications tab
+    // This would be implemented with proper routing later
+    console.log("Notification clicked")
   }
 
   return (
@@ -51,6 +61,65 @@ export function Header() {
           )}
 
           <div className="flex items-center space-x-2">
+            {user && user.role === "student" && (
+              <Popover>
+                <PopoverTrigger asChild>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    className="relative flex items-center space-x-2 border-2 border-yellow-200 dark:border-yellow-800 hover:bg-yellow-50 dark:hover:bg-yellow-900/20 hover:border-yellow-400 transition-all duration-300 font-medium text-yellow-600 dark:text-yellow-400"
+                  >
+                    <Bell className="h-4 w-4" />
+                    {unreadNotifications > 0 && (
+                      <Badge className="absolute -top-2 -right-2 h-5 w-5 flex items-center justify-center p-0 text-xs bg-red-500 hover:bg-red-600">
+                        {unreadNotifications}
+                      </Badge>
+                    )}
+                  </Button>
+                </PopoverTrigger>
+                <PopoverContent className="w-80 p-0" align="end">
+                  <div className="p-4 border-b">
+                    <h4 className="font-semibold">Notifications</h4>
+                    <p className="text-sm text-muted-foreground">You have {unreadNotifications} unread notifications</p>
+                  </div>
+                  <div className="max-h-64 overflow-y-auto">
+                    <div className="p-3 border-b hover:bg-muted/50 cursor-pointer">
+                      <div className="flex items-start gap-3">
+                        <AlertCircle className="h-4 w-4 text-red-500 mt-0.5" />
+                        <div className="flex-1">
+                          <p className="text-sm font-medium">School Holiday Notice</p>
+                          <p className="text-xs text-muted-foreground">School closed Dec 25th</p>
+                        </div>
+                      </div>
+                    </div>
+                    <div className="p-3 border-b hover:bg-muted/50 cursor-pointer">
+                      <div className="flex items-start gap-3">
+                        <Calendar className="h-4 w-4 text-blue-500 mt-0.5" />
+                        <div className="flex-1">
+                          <p className="text-sm font-medium">Exam Schedule Update</p>
+                          <p className="text-xs text-muted-foreground">Final exams rescheduled</p>
+                        </div>
+                      </div>
+                    </div>
+                    <div className="p-3 hover:bg-muted/50 cursor-pointer">
+                      <div className="flex items-start gap-3">
+                        <DollarSign className="h-4 w-4 text-green-500 mt-0.5" />
+                        <div className="flex-1">
+                          <p className="text-sm font-medium">Fee Payment Reminder</p>
+                          <p className="text-xs text-muted-foreground">Due by Dec 31st</p>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                  <div className="p-3 border-t">
+                    <Button variant="outline" size="sm" className="w-full">
+                      View All Notifications
+                    </Button>
+                  </div>
+                </PopoverContent>
+              </Popover>
+            )}
+
             <ThemeToggle />
 
             {user && (
