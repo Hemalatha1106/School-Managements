@@ -41,7 +41,7 @@ export function FeeReportDashboard() {
       setIsLoading(true)
       setError(null)
       try {
-        const response = await apiClient.get<ReportData>("/fees/actions/", { params: { action: "summary" } })
+        const response = await apiClient.get<ReportData>("/fees/actions/?action=summary")
         if (response.success && response.data) {
           setReportData(response.data)
         } else {

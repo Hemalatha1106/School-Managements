@@ -151,7 +151,7 @@ class ApiClient {
   }
 
   async getCurrentUser(): Promise<ApiResponse<User>> { return this.request<User>("/auth/user/"); }
-  async get<T>(endpoint: string, p0: { params: { action: string; }; }): Promise<ApiResponse<T>> { return this.request<T>(endpoint); }
+  async get<T>(endpoint: string): Promise<ApiResponse<T>> { return this.request<T>(endpoint); }
   async post<T>(endpoint: string, data: any): Promise<ApiResponse<T>> { return this.request<T>(endpoint, { method: "POST", body: JSON.stringify(data) }); }
   async put<T>(endpoint: string, data: any): Promise<ApiResponse<T>> { return this.request<T>(endpoint, { method: "PUT", body: JSON.stringify(data) }); }
   async patch<T>(endpoint: string, data: any): Promise<ApiResponse<T>> { return this.request<T>(endpoint, { method: "PATCH", body: JSON.stringify(data) }); }
@@ -245,8 +245,8 @@ export const api = {
   },
   reports: {
     list: () => apiClient.get("/report-management/list_reports/"),
-    generate: (data: { report_type: string; format: string }) =>
-      apiClient.post("/report-management/generate/", data),
+    generate: (data: { report_type: string; format?: string }) =>
+      apiClient.post("/report-management/generate/", { ...data, format: data.format || 'pdf' }),
     files: (reportId: string) => apiClient.get(`/report-management/${reportId}/files/`),
     download: (reportId: string, params: { path: string }) =>
       apiClient.get(`/report-management/${reportId}/download/?path=${encodeURIComponent(params.path)}`),

@@ -230,37 +230,6 @@ export const StudentDashboard = memo(function StudentDashboard() {
                 <BarChart3 className="h-4 w-4 text-blue-600" />
                 <span className="text-sm font-medium">Dashboard</span>
               </Button>
-              <Button
-                variant="outline"
-                className="w-full h-12 flex items-center gap-3 justify-start
-                           m-2
-                           bg-white/10 dark:bg-white/5
-                           hover:bg-gradient-to-r hover:from-blue-50 hover:to-purple-50
-                           dark:hover:from-blue-900/20 dark:hover:to-purple-900/20
-                           transition-all duration-300 border-2
-                           hover:border-blue-300 dark:hover:border-blue-600
-                           font-medium text-black dark:text-white hover:text-black"
-                onClick={() => setActiveTab("classes")}
-              >
-                <BookOpen className="h-4 w-4 text-blue-600" />
-                <span className="text-sm font-medium">My Classes</span>
-              </Button>
-
-              <Button
-                variant="outline"
-                className="w-full h-12 flex items-center gap-3 justify-start
-                           m-2
-                           bg-white/10 dark:bg-white/5
-                           hover:bg-gradient-to-r hover:from-green-50 hover:to-emerald-50
-                           dark:hover:from-green-900/20 dark:hover:to-emerald-900/20
-                           transition-all duration-300 border-2
-                           hover:border-green-300 dark:hover:border-green-600
-                           font-medium text-black dark:text-white hover:text-black"
-                onClick={() => setActiveTab("students")}
-              >
-                <Users className="h-4 w-4 text-green-600" />
-                <span className="text-sm font-medium">Classmates</span>
-              </Button>
 
               <Button
                 variant="outline"
@@ -439,87 +408,6 @@ export const StudentDashboard = memo(function StudentDashboard() {
 
         {/* Main Content Tabs */}
         <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-6 animate-slide-up" style={{ animationDelay: '0.6s' }}>
-          <TabsContent value="overview" className="space-y-4">
-            {/* Stats Overview - Only visible in this tab */}
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 animate-fade-in">
-              <Card className="group hover:scale-105 transition-all duration-300 border-0 shadow-xl bg-gradient-to-br from-blue-500 to-purple-600 text-white">
-                <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-3">
-                  <CardTitle className="text-sm font-semibold text-white/90">Current GPA</CardTitle>
-                  <BarChart3 className="h-5 w-5 text-white/80" />
-                </CardHeader>
-                <CardContent className="pt-0">
-                  <div className="text-3xl font-bold text-white mb-1">
-                    {isLoading ? (
-                      <div className="flex items-center space-x-2">
-                        <Loader2 className="h-6 w-6 animate-spin" />
-                        <span className="text-lg">Loading</span>
-                      </div>
-                    ) : (
-                      stats?.currentGPA ?? 0
-                    )}
-                  </div>
-                  <p className="text-xs text-white/70 font-medium">Grade: {stats?.currentGrade ?? "N/A"}</p>
-                </CardContent>
-              </Card>
-              <Card className="group hover:scale-105 transition-all duration-300 border-0 shadow-xl bg-gradient-to-br from-green-500 to-emerald-600 text-white" style={{ animationDelay: '0.1s' }}>
-                <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-3">
-                  <CardTitle className="text-sm font-semibold text-white/90">Attendance</CardTitle>
-                  <CheckCircle className="h-5 w-5 text-white/80" />
-                </CardHeader>
-                <CardContent className="pt-0">
-                  <div className="text-3xl font-bold text-white mb-1">
-                    {isLoading ? (
-                      <div className="flex items-center space-x-2">
-                        <Loader2 className="h-6 w-6 animate-spin" />
-                        <span className="text-lg">Loading</span>
-                      </div>
-                    ) : (
-                      `${stats?.attendanceRate ?? 0}%`
-                    )}
-                  </div>
-                  <p className="text-xs text-white/70 font-medium">Overall rate</p>
-                </CardContent>
-              </Card>
-              <Card className="group hover:scale-105 transition-all duration-300 border-0 shadow-xl bg-gradient-to-br from-orange-500 to-red-500 text-white" style={{ animationDelay: '0.2s' }}>
-                <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-3">
-                  <CardTitle className="text-sm font-semibold text-white/90">Assignments</CardTitle>
-                  <FileText className="h-5 w-5 text-white/80" />
-                </CardHeader>
-                <CardContent className="pt-0">
-                  <div className="text-3xl font-bold text-white mb-1">
-                    {isLoading ? (
-                      <div className="flex items-center space-x-2">
-                        <Loader2 className="h-6 w-6 animate-spin" />
-                        <span className="text-lg">Loading</span>
-                      </div>
-                    ) : (
-                      `${stats?.completedAssignments ?? 0}/${stats?.totalAssignments ?? 0}`
-                    )}
-                  </div>
-                  <p className="text-xs text-white/70 font-medium">Completion rate</p>
-                </CardContent>
-              </Card>
-              <Card className="group hover:scale-105 transition-all duration-300 border-0 shadow-xl bg-gradient-to-br from-purple-500 to-pink-600 text-white" style={{ animationDelay: '0.3s' }}>
-                <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-3">
-                  <CardTitle className="text-sm font-semibold text-white/90">Upcoming</CardTitle>
-                  <AlertCircle className="h-5 w-5 text-white/80" />
-                </CardHeader>
-                <CardContent className="pt-0">
-                  <div className="text-3xl font-bold text-white mb-1">
-                    {isLoading ? (
-                      <div className="flex items-center space-x-2">
-                        <Loader2 className="h-6 w-6 animate-spin" />
-                        <span className="text-lg">Loading</span>
-                      </div>
-                    ) : (
-                      stats?.upcomingDeadlines ?? 0
-                    )}
-                  </div>
-                  <p className="text-xs text-white/70 font-medium">Deadlines this week</p>
-                </CardContent>
-              </Card>
-            </div>
-          </TabsContent>
 
           <TabsContent value="classes" className="space-y-4">
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -800,7 +688,6 @@ export const StudentDashboard = memo(function StudentDashboard() {
               </Card>
             </div>
           </TabsContent>
-
           <TabsContent value="notifications" className="space-y-4">
             <div className="space-y-6">
               {/* Notifications Header */}
@@ -868,6 +755,88 @@ export const StudentDashboard = memo(function StudentDashboard() {
                       </div>
                     </div>
                   </div>
+                </CardContent>
+              </Card>
+            </div>
+          </TabsContent>
+
+          <TabsContent value="overview" className="space-y-4">
+            {/* Stats Overview - Only visible in this tab */}
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 animate-fade-in">
+              <Card className="group hover:scale-105 transition-all duration-300 border-0 shadow-xl bg-gradient-to-br from-blue-500 to-purple-600 text-white">
+                <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-3">
+                  <CardTitle className="text-sm font-semibold text-white/90">Current GPA</CardTitle>
+                  <BarChart3 className="h-5 w-5 text-white/80" />
+                </CardHeader>
+                <CardContent className="pt-0">
+                  <div className="text-3xl font-bold text-white mb-1">
+                    {isLoading ? (
+                      <div className="flex items-center space-x-2">
+                        <Loader2 className="h-6 w-6 animate-spin" />
+                        <span className="text-lg">Loading</span>
+                      </div>
+                    ) : (
+                      stats?.currentGPA ?? 0
+                    )}
+                  </div>
+                  <p className="text-xs text-white/70 font-medium">Grade: {stats?.currentGrade ?? "N/A"}</p>
+                </CardContent>
+              </Card>
+              <Card className="group hover:scale-105 transition-all duration-300 border-0 shadow-xl bg-gradient-to-br from-green-500 to-emerald-600 text-white" style={{ animationDelay: '0.1s' }}>
+                <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-3">
+                  <CardTitle className="text-sm font-semibold text-white/90">Attendance</CardTitle>
+                  <CheckCircle className="h-5 w-5 text-white/80" />
+                </CardHeader>
+                <CardContent className="pt-0">
+                  <div className="text-3xl font-bold text-white mb-1">
+                    {isLoading ? (
+                      <div className="flex items-center space-x-2">
+                        <Loader2 className="h-6 w-6 animate-spin" />
+                        <span className="text-lg">Loading</span>
+                      </div>
+                    ) : (
+                      `${stats?.attendanceRate ?? 0}%`
+                    )}
+                  </div>
+                  <p className="text-xs text-white/70 font-medium">Overall rate</p>
+                </CardContent>
+              </Card>
+              <Card className="group hover:scale-105 transition-all duration-300 border-0 shadow-xl bg-gradient-to-br from-orange-500 to-red-500 text-white" style={{ animationDelay: '0.2s' }}>
+                <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-3">
+                  <CardTitle className="text-sm font-semibold text-white/90">Assignments</CardTitle>
+                  <FileText className="h-5 w-5 text-white/80" />
+                </CardHeader>
+                <CardContent className="pt-0">
+                  <div className="text-3xl font-bold text-white mb-1">
+                    {isLoading ? (
+                      <div className="flex items-center space-x-2">
+                        <Loader2 className="h-6 w-6 animate-spin" />
+                        <span className="text-lg">Loading</span>
+                      </div>
+                    ) : (
+                      `${stats?.completedAssignments ?? 0}/${stats?.totalAssignments ?? 0}`
+                    )}
+                  </div>
+                  <p className="text-xs text-white/70 font-medium">Completion rate</p>
+                </CardContent>
+              </Card>
+              <Card className="group hover:scale-105 transition-all duration-300 border-0 shadow-xl bg-gradient-to-br from-purple-500 to-pink-600 text-white" style={{ animationDelay: '0.3s' }}>
+                <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-3">
+                  <CardTitle className="text-sm font-semibold text-white/90">Upcoming</CardTitle>
+                  <AlertCircle className="h-5 w-5 text-white/80" />
+                </CardHeader>
+                <CardContent className="pt-0">
+                  <div className="text-3xl font-bold text-white mb-1">
+                    {isLoading ? (
+                      <div className="flex items-center space-x-2">
+                        <Loader2 className="h-6 w-6 animate-spin" />
+                        <span className="text-lg">Loading</span>
+                      </div>
+                    ) : (
+                      stats?.upcomingDeadlines ?? 0
+                    )}
+                  </div>
+                  <p className="text-xs text-white/70 font-medium">Deadlines this week</p>
                 </CardContent>
               </Card>
             </div>

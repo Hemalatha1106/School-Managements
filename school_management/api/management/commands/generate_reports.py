@@ -7,6 +7,11 @@ from django.utils import timezone
 from django.db.models import Sum, Count, Avg
 from api.models import *
 import pandas as pd
+from reportlab.lib import colors
+from reportlab.lib.pagesizes import letter, A4
+from reportlab.platypus import SimpleDocTemplate, Table, TableStyle, Paragraph, Spacer
+from reportlab.lib.styles import getSampleStyleSheet, ParagraphStyle
+from reportlab.lib.units import inch
 
 
 class Command(BaseCommand):
@@ -351,6 +356,9 @@ class Command(BaseCommand):
             html_content = self.generate_html_report(data)
             with open(f'{base_filename}.html', 'w') as f:
                 f.write(html_content)
+        elif output_format == 'pdf':
+            # Generate PDF report
+            self.generate_pdf_report(data, f'{base_filename}.pdf')
 
     def generate_html_report(self, data):
         """Generate HTML report from data"""
@@ -404,6 +412,74 @@ class Command(BaseCommand):
 
         html += "</body></html>"
         return html
+
+    def generate_pdf_report(self, data, filename):
+        """Generate PDF report from data"""
+        doc = SimpleDocTemplate(filename, pagesize=A4)
+        styles = getSampleStyleSheet()
+        story = []
+
+        # Title
+        title_style = ParagraphStyle(
+            'CustomTitle',
+            parent=styles['Heading1'],
+            fontSize=16,
+            spaceAfter=30,
+        )
+        story.append(Paragraph("School Management Report", title_style))
+        story.append(Paragraph(f"Generated on: {timezone.now().strftime('%Y-%m-%d %H:%M:%S')}", styles['Normal']))
+        story.append(Spacer(1, 12))
+
+        for section_name, section_data in data.items():
+            # Section header
+            story.append(Paragraph(section_name.replace('_', ' ').title(), styles['Heading2']))
+            story.append(Spacer(1, 6))
+
+            if isinstance(section_data, list) and section_data:
+                # Create table for list data
+                if section_data:
+                    headers = list(section_data[0].keys())
+                    table_data = [headers]  # Add headers
+
+                    for item in section_data:
+                        row = []
+                        for header in headers:
+                            value = str(item.get(header, ''))
+                            row.append(value)
+                        table_data.append(row)
+
+                    # Create table
+                    table = Table(table_data)
+                    table.setStyle(TableStyle([
+                        ('BACKGROUND', (0, 0), (-1, 0), colors.grey),
+                        ('TEXTCOLOR', (0, 0), (-1, 0), colors.whitesmoke),
+                        ('ALIGN', (0, 0), (-1, -1), 'CENTER'),
+                        ('FONTNAME', (0, 0), (-1, 0), 'Helvetica-Bold'),
+                        ('FONTSIZE', (0, 0), (-1, 0), 10),
+                        ('BOTTOMPADDING', (0, 0), (-1, 0), 12),
+                        ('BACKGROUND', (0, 1), (-1, -1), colors.beige),
+                        ('GRID', (0, 0), (-1, -1), 1, colors.black)
+                    ]))
+                    story.append(table)
+                    story.append(Spacer(1, 12))
+
+            elif isinstance(section_data, dict):
+                # Display dictionary data as key-value pairs
+                for key, value in section_data.items():
+                    if isinstance(value, (int, float)):
+                        story.append(Paragraph(f"<b>{key.replace('_', ' ').title()}:</b> {value}", styles['Normal']))
+                    elif isinstance(value, str):
+                        story.append(Paragraph(f"<b>{key.replace('_', ' ').title()}:</b> {value}", styles['Normal']))
+                    else:
+                        story.append(Paragraph(f"<b>{key.replace('_', ' ').title()}:</b> {str(value)}", styles['Normal']))
+                story.append(Spacer(1, 12))
+            else:
+                story.append(Paragraph(str(section_data), styles['Normal']))
+                story.append(Spacer(1, 12))
+
+            story.append(Spacer(1, 12))  # Space between sections
+
+        doc.build(story)
 
     def create_metadata_file(self, report_dir, timestamp, report_type):
         """Create metadata file for the report"""
