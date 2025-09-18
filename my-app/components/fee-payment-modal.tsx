@@ -9,7 +9,7 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
 import { Avatar, AvatarFallback } from "@/components/ui/avatar"
-import { QrCode, CreditCard, CheckCircle, AlertCircle, Copy, Loader2 } from "lucide-react"
+import { QrCode, CreditCard, CheckCircle, AlertCircle, Copy, Loader2, Smartphone } from "lucide-react"
 import { useToast } from "@/hooks/use-toast"
 import { api, apiClient } from "@/lib/api"
 
@@ -38,7 +38,7 @@ interface SchoolSettings {
 export function FeePaymentModal({ isOpen, onClose, fee, onPaymentSuccess }: FeePaymentModalProps) {
   const { toast } = useToast()
   const [schoolSettings, setSchoolSettings] = useState<SchoolSettings | null>(null)
-  const [paymentMethod, setPaymentMethod] = useState<'upi' | 'manual'>('upi')
+  const [paymentMethod, setPaymentMethod] = useState<'razorpay' | 'upi' | 'manual'>('upi')
   const [transactionId, setTransactionId] = useState('')
   const [paymentNotes, setPaymentNotes] = useState('')
   const [isProcessing, setIsProcessing] = useState(false)
@@ -51,7 +51,17 @@ export function FeePaymentModal({ isOpen, onClose, fee, onPaymentSuccess }: FeeP
         try {
           const response = await apiClient.get('/school/')
           if (response.success && Array.isArray(response.data) && response.data.length > 0) {
-            setSchoolSettings(response.data[0] as SchoolSettings)
+            const settings = response.data[0] as SchoolSettings
+            setSchoolSettings(settings)
+
+            // Set default payment method based on available options
+            if (settings.razorpay_id) {
+              setPaymentMethod('razorpay')
+            } else if (settings.google_upi_id) {
+              setPaymentMethod('upi')
+            } else {
+              setPaymentMethod('manual')
+            }
           }
         } catch (error) {
           console.error('Error fetching school settings:', error)
@@ -97,6 +107,101 @@ export function FeePaymentModal({ isOpen, onClose, fee, onPaymentSuccess }: FeeP
     }
   }
 
+  const handleRazorpayPayment = async () => {
+    if (!fee || !schoolSettings?.razorpay_id) return
+
+    setIsProcessing(true)
+
+    try {
+      // Load Razorpay script dynamically
+      if (!(window as any).Razorpay) {
+        const script = document.createElement('script')
+        script.src = 'https://checkout.razorpay.com/v1/checkout.js'
+        script.async = true
+        document.body.appendChild(script)
+
+        await new Promise((resolve, reject) => {
+          script.onload = resolve
+          script.onerror = reject
+        })
+      }
+
+      // Create order on backend
+      const orderResponse = await apiClient.post('/payments/create-order/', {
+        fee_id: fee.id,
+        amount: parseFloat(fee.amount),
+      })
+
+      if (!orderResponse.success) {
+        throw new Error(orderResponse.message || 'Failed to create payment order')
+      }
+
+      const orderData = orderResponse.data as {
+        amount: number
+        currency: string
+        id: string
+      }
+
+      const options = {
+        key: schoolSettings.razorpay_id,
+        amount: orderData.amount,
+        currency: orderData.currency,
+        name: schoolSettings.name || 'School',
+        description: `Fee Payment - ${fee.student.user.first_name} ${fee.student.user.last_name}`,
+        order_id: orderData.id,
+        handler: async function (response: any) {
+          try {
+            // Verify payment on backend
+            const verifyResponse = await apiClient.post('/payments/verify/', {
+              razorpay_order_id: response.razorpay_order_id,
+              razorpay_payment_id: response.razorpay_payment_id,
+              razorpay_signature: response.razorpay_signature,
+              fee_id: fee.id,
+            })
+
+            if (verifyResponse.success) {
+              toast({
+                title: "Payment Successful!",
+                description: `Payment of ₹${fee.amount} has been confirmed.`,
+              })
+              onPaymentSuccess?.()
+              onClose()
+            } else {
+              throw new Error('Payment verification failed')
+            }
+          } catch (error: any) {
+            toast({
+              variant: "destructive",
+              title: "Payment Verification Failed",
+              description: error.message || "Please contact support if amount was debited.",
+            })
+          }
+        },
+        prefill: {
+          name: `${fee.student.user.first_name} ${fee.student.user.last_name}`,
+          email: '', // Could be fetched from user data
+          contact: '', // Could be fetched from user data
+        },
+        theme: {
+          color: '#10b981', // Green color matching the app theme
+        },
+      }
+
+      const rzp = new (window as any).Razorpay(options)
+      rzp.open()
+
+    } catch (error: any) {
+      console.error('Razorpay payment error:', error)
+      toast({
+        variant: "destructive",
+        title: "Payment Failed",
+        description: error.message || "Failed to initiate payment. Please try again.",
+      })
+    } finally {
+      setIsProcessing(false)
+    }
+  }
+
   const handlePaymentConfirmation = async () => {
     if (!fee) return
 
@@ -112,15 +217,18 @@ export function FeePaymentModal({ isOpen, onClose, fee, onPaymentSuccess }: FeeP
     setIsProcessing(true)
 
     try {
-      // In a real implementation, you would verify the payment with the payment gateway
-      // For now, we'll simulate payment verification
+      // Process payment through the dedicated payment endpoint
+      const paymentData = {
+        fee_id: fee.id,
+        amount: parseFloat(fee.amount),
+        payment_method: paymentMethod,
+        transaction_id: paymentMethod === 'manual' ? transactionId : null,
+        notes: paymentNotes
+      }
 
-      // Update fee status to paid
-      const updateResponse = await apiClient.patch(`/fees/${fee.id}/`, {
-        status: 'paid'
-      })
+      const paymentResponse = await apiClient.post('/payments/process/', paymentData)
 
-      if (updateResponse.success) {
+      if (paymentResponse.success) {
         toast({
           title: "Payment Successful!",
           description: `Payment of ₹${fee.amount} has been confirmed.`,
@@ -129,7 +237,7 @@ export function FeePaymentModal({ isOpen, onClose, fee, onPaymentSuccess }: FeeP
         onPaymentSuccess?.()
         onClose()
       } else {
-        throw new Error("Failed to update payment status")
+        throw new Error(paymentResponse.message || "Failed to process payment")
       }
     } catch (error: any) {
       console.error('Payment confirmation error:', error)
@@ -198,11 +306,22 @@ export function FeePaymentModal({ isOpen, onClose, fee, onPaymentSuccess }: FeeP
           {/* Payment Method Selection */}
           <div className="space-y-4">
             <Label className="text-base font-medium">Payment Method</Label>
-            <div className="grid grid-cols-2 gap-3">
+            <div className={`grid gap-3 ${schoolSettings?.razorpay_id ? 'grid-cols-3' : 'grid-cols-2'}`}>
+              {schoolSettings?.razorpay_id && (
+                <Button
+                  variant={paymentMethod === 'razorpay' ? 'default' : 'outline'}
+                  onClick={() => setPaymentMethod('razorpay')}
+                  className="h-16 flex flex-col gap-1"
+                >
+                  <Smartphone className="h-5 w-5" />
+                  <span className="text-xs">Razorpay</span>
+                </Button>
+              )}
               <Button
                 variant={paymentMethod === 'upi' ? 'default' : 'outline'}
                 onClick={() => setPaymentMethod('upi')}
                 className="h-16 flex flex-col gap-1"
+                disabled={!schoolSettings?.google_upi_id}
               >
                 <QrCode className="h-5 w-5" />
                 <span className="text-xs">UPI QR Code</span>
@@ -217,6 +336,56 @@ export function FeePaymentModal({ isOpen, onClose, fee, onPaymentSuccess }: FeeP
               </Button>
             </div>
           </div>
+
+          {/* Razorpay Payment Section */}
+          {paymentMethod === 'razorpay' && schoolSettings?.razorpay_id && (
+            <Card>
+              <CardHeader className="pb-3">
+                <CardTitle className="text-sm">Secure Online Payment</CardTitle>
+              </CardHeader>
+              <CardContent className="space-y-4">
+                <div className="text-center">
+                  <Smartphone className="h-12 w-12 text-green-600 mx-auto mb-2" />
+                  <p className="text-sm text-muted-foreground mb-4">
+                    Pay securely using Razorpay with multiple payment options
+                  </p>
+                  <Button
+                    onClick={handleRazorpayPayment}
+                    disabled={isProcessing}
+                    className="bg-green-600 hover:bg-green-700 w-full"
+                    size="lg"
+                  >
+                    {isProcessing ? (
+                      <>
+                        <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                        Processing...
+                      </>
+                    ) : (
+                      <>
+                        <Smartphone className="h-4 w-4 mr-2" />
+                        Pay ₹{amount.toFixed(2)} with Razorpay
+                      </>
+                    )}
+                  </Button>
+                </div>
+
+                <div className="bg-green-50 border border-green-200 rounded-lg p-3">
+                  <div className="flex items-start gap-2">
+                    <CheckCircle className="h-4 w-4 text-green-600 mt-0.5" />
+                    <div className="text-sm">
+                      <p className="font-medium text-green-800">Secure Payment Features:</p>
+                      <ul className="text-green-700 mt-1 space-y-1">
+                        <li>• Multiple payment options (Card, UPI, Net Banking, Wallet)</li>
+                        <li>• 256-bit SSL encryption</li>
+                        <li>• PCI DSS compliant</li>
+                        <li>• Instant payment confirmation</li>
+                      </ul>
+                    </div>
+                  </div>
+                </div>
+              </CardContent>
+            </Card>
+          )}
 
           {/* UPI Payment Section */}
           {paymentMethod === 'upi' && (
@@ -327,23 +496,25 @@ export function FeePaymentModal({ isOpen, onClose, fee, onPaymentSuccess }: FeeP
           <Button variant="outline" onClick={onClose}>
             Cancel
           </Button>
-          <Button
-            onClick={handlePaymentConfirmation}
-            disabled={isProcessing}
-            className="bg-green-600 hover:bg-green-700"
-          >
-            {isProcessing ? (
-              <>
-                <Loader2 className="h-4 w-4 mr-2 animate-spin" />
-                Processing...
-              </>
-            ) : (
-              <>
-                <CheckCircle className="h-4 w-4 mr-2" />
-                Confirm Payment
-              </>
-            )}
-          </Button>
+          {paymentMethod !== 'razorpay' && (
+            <Button
+              onClick={handlePaymentConfirmation}
+              disabled={isProcessing}
+              className="bg-green-600 hover:bg-green-700"
+            >
+              {isProcessing ? (
+                <>
+                  <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                  Processing...
+                </>
+              ) : (
+                <>
+                  <CheckCircle className="h-4 w-4 mr-2" />
+                  Confirm Payment
+                </>
+              )}
+            </Button>
+          )}
         </DialogFooter>
       </DialogContent>
     </Dialog>

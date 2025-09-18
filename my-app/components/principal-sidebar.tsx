@@ -11,6 +11,7 @@ import {
   Settings,
   Calendar,
   GraduationCap,
+  DollarSign,
 } from "lucide-react"
 
 interface PrincipalSidebarProps {
@@ -96,6 +97,15 @@ export default function PrincipalSidebar({ activeTab, setActiveTab }: PrincipalS
             >
               <BarChart3 className="h-4 w-4 text-emerald-600" />
               <span className="text-sm font-medium">Salary Management</span>
+            </Button>
+
+            <Button
+              variant="outline"
+              className="w-full h-12 flex items-center gap-3 justify-start m-2 bg-white/10 dark:bg-white/5 hover:bg-gradient-to-r hover:from-lime-50 hover:to-emerald-50 dark:hover:from-lime-900/20 dark:hover:to-emerald-900/20 transition-all duration-300 border-2 hover:border-lime-300 dark:hover:border-lime-600 font-medium text-black dark:text-white hover:text-black"
+              onClick={() => setActiveTab("teacher-fees")}
+            >
+              <DollarSign className="h-4 w-4 text-lime-600" />
+              <span className="text-sm font-medium">Teacher Fees</span>
             </Button>
 
             <Button

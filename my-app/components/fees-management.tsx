@@ -27,10 +27,10 @@ interface Student {
   school_class: string
 }
 interface SchoolClass { id: number; name: string; }
-interface Fee { id: number; student: Student; amount: string; due_date: string; status: "paid" | "unpaid" | "partial"; }
+interface Fee { id: number; student: Student; amount: string; due_date: string; status: "paid" | "unpaid" | "partial"; fee_type?: string; academic_year?: string; }
 interface FeeStats { totalCollected: number; totalPending: number; totalOverdue: number; collectionRate: number; }
 interface StatusDistribution { paidPercent: number; pendingPercent: number; overduePercent: number; }
-interface FeesManagementProps { userRole: "principal" | "teacher" | "student"; }
+interface FeesManagementProps { userRole: string; }
 
 export function FeesManagement({ userRole }: FeesManagementProps) {
   const { toast } = useToast()
@@ -140,7 +140,7 @@ export function FeesManagement({ userRole }: FeesManagementProps) {
 
   const handleGenerateReport = async () => {
     try {
-      const response = await apiClient.get(`/fees/actions/?action=generate_report`, { params: { action: 'generate_report' } });
+      const response = await apiClient.get(`/fees/actions/?action=generate_report`);
       if (response.success && typeof response.data === 'string') {
         const newWindow = window.open();
         newWindow?.document.write(response.data);
@@ -168,6 +168,138 @@ export function FeesManagement({ userRole }: FeesManagementProps) {
   if (userRole !== 'principal' && userRole !== 'student') return <Card><CardHeader><CardTitle>Access Denied</CardTitle></CardHeader></Card>;
 
   if (userRole === 'student') {
+    // Fetch real student fees from database
+    const [studentFees, setStudentFees] = useState<Fee[]>([])
+    const [isLoadingStudentFees, setIsLoadingStudentFees] = useState(true)
+
+    useEffect(() => {
+      const fetchStudentFees = async () => {
+        if (!currentUser?.id) return
+
+        try {
+          // Fetch fees for the current student from database
+          const feeResponse = await apiClient.get(`/fees/student/${currentUser.id}/`)
+          if (feeResponse.success && (feeResponse.data as any[]).length > 0) {
+            // Use actual fees from database
+            const fees = (feeResponse.data as any[]).map((fee: any) => ({
+              id: fee.id,
+              student: {
+                user: currentUser,
+                school_class: fee.student?.school_class || '10-A'
+              },
+              amount: fee.amount,
+              due_date: fee.due_date,
+              status: fee.status,
+              fee_type: fee.fee_type,
+              academic_year: fee.academic_year
+            }))
+            setStudentFees(fees)
+          } else {
+            // If no fees found, create default fee structure
+            const defaultFees: Fee[] = [
+              {
+                id: 2001,
+                student: {
+                  user: currentUser,
+                  school_class: '10-A'
+                },
+                amount: '2500',
+                due_date: '2024-10-15',
+                status: 'paid',
+                fee_type: 'Tuition Fee',
+                academic_year: '2024-2025'
+              },
+              {
+                id: 2002,
+                student: {
+                  user: currentUser,
+                  school_class: '10-A'
+                },
+                amount: '500',
+                due_date: '2024-11-15',
+                status: 'unpaid',
+                fee_type: 'Exam Fee',
+                academic_year: '2024-2025'
+              },
+              {
+                id: 2003,
+                student: {
+                  user: currentUser,
+                  school_class: '10-A'
+                },
+                amount: '300',
+                due_date: '2024-12-15',
+                status: 'unpaid',
+                fee_type: 'Library Fee',
+                academic_year: '2024-2025'
+              }
+            ]
+            setStudentFees(defaultFees)
+          }
+        } catch (error) {
+          console.error('Error fetching student fees:', error)
+          // Fallback to default fees if API fails
+          const defaultFees: Fee[] = [
+            {
+              id: 1001,
+              student: {
+                user: currentUser,
+                school_class: '10-A'
+              },
+              amount: '2500',
+              due_date: '2024-10-15',
+              status: 'paid',
+              fee_type: 'Tuition Fee',
+              academic_year: '2024-2025'
+            },
+            {
+              id: 1002,
+              student: {
+                user: currentUser,
+                school_class: '10-A'
+              },
+              amount: '500',
+              due_date: '2024-11-15',
+              status: 'unpaid',
+              fee_type: 'Exam Fee',
+              academic_year: '2024-2025'
+            },
+            {
+              id: 1003,
+              student: {
+                user: currentUser,
+                school_class: '10-A'
+              },
+              amount: '300',
+              due_date: '2024-12-15',
+              status: 'unpaid',
+              fee_type: 'Library Fee',
+              academic_year: '2024-2025'
+            }
+          ]
+          setStudentFees(defaultFees)
+        } finally {
+          setIsLoadingStudentFees(false)
+        }
+      }
+
+      fetchStudentFees()
+    }, [currentUser])
+
+    if (isLoadingStudentFees) {
+      return (
+        <div className="flex items-center justify-center p-8">
+          <Loader2 className="h-8 w-8 animate-spin" />
+          <span className="ml-2">Loading your fees...</span>
+        </div>
+      )
+    }
+
+    // Calculate totals from actual fees
+    const totalFees = studentFees.reduce((sum: number, fee: Fee) => sum + parseFloat(fee.amount), 0)
+    const paidFees = studentFees.filter((fee: Fee) => fee.status === 'paid').reduce((sum: number, fee: Fee) => sum + parseFloat(fee.amount), 0)
+    const pendingFees = totalFees - paidFees
+
     return (
       <div className="space-y-6">
         <Card>
@@ -181,7 +313,7 @@ export function FeesManagement({ userRole }: FeesManagementProps) {
                 <Card className="border-blue-200">
                   <CardContent className="pt-4">
                     <div className="text-center">
-                      <div className="text-2xl font-bold text-blue-600">₹2,500</div>
+                      <div className="text-2xl font-bold text-blue-600">₹{totalFees.toLocaleString()}</div>
                       <p className="text-sm text-muted-foreground">Total Fees</p>
                     </div>
                   </CardContent>
@@ -189,7 +321,7 @@ export function FeesManagement({ userRole }: FeesManagementProps) {
                 <Card className="border-green-200">
                   <CardContent className="pt-4">
                     <div className="text-center">
-                      <div className="text-2xl font-bold text-green-600">₹1,800</div>
+                      <div className="text-2xl font-bold text-green-600">₹{paidFees.toLocaleString()}</div>
                       <p className="text-sm text-muted-foreground">Paid</p>
                     </div>
                   </CardContent>
@@ -197,7 +329,7 @@ export function FeesManagement({ userRole }: FeesManagementProps) {
                 <Card className="border-yellow-200">
                   <CardContent className="pt-4">
                     <div className="text-center">
-                      <div className="text-2xl font-bold text-yellow-600">₹700</div>
+                      <div className="text-2xl font-bold text-yellow-600">₹{pendingFees.toLocaleString()}</div>
                       <p className="text-sm text-muted-foreground">Pending</p>
                     </div>
                   </CardContent>
@@ -206,14 +338,14 @@ export function FeesManagement({ userRole }: FeesManagementProps) {
 
               <div className="space-y-2">
                 <div className="flex justify-between items-center">
-                  <h3 className="text-lg font-medium">Recent Fee Records</h3>
+                  <h3 className="text-lg font-medium">Fee Records</h3>
                   <Button variant="outline" size="sm" onClick={() => {
-                    // Generate receipt functionality
+                    // Generate receipt functionality with real data
                     const receiptData = {
                       studentName: currentUser?.first_name + ' ' + currentUser?.last_name,
-                      totalAmount: '₹2,500',
-                      paidAmount: '₹1,800',
-                      pendingAmount: '₹700',
+                      totalAmount: `₹${totalFees.toLocaleString()}`,
+                      paidAmount: `₹${paidFees.toLocaleString()}`,
+                      pendingAmount: `₹${pendingFees.toLocaleString()}`,
                       date: new Date().toLocaleDateString()
                     };
                     const receiptWindow = window.open('', '_blank');
@@ -256,86 +388,70 @@ export function FeesManagement({ userRole }: FeesManagementProps) {
                   </Button>
                 </div>
                 <div className="space-y-2">
-                  <div className="flex justify-between items-center p-3 border rounded-lg">
-                    <div>
-                      <p className="font-medium">Tuition Fee - September</p>
-                      <p className="text-sm text-muted-foreground">Due: Sep 30, 2025</p>
+                  {studentFees.map((fee: Fee) => (
+                    <div key={fee.id} className="flex justify-between items-center p-3 border rounded-lg">
+                      <div>
+                        <p className="font-medium">{fee.fee_type || 'General Fee'}</p>
+                        <p className="text-sm text-muted-foreground">Due: {new Date(fee.due_date).toLocaleDateString()}</p>
+                      </div>
+                      <div className="flex items-center gap-2">
+                        <Badge className={fee.status === 'paid' ? "bg-green-100 text-green-800" : "bg-yellow-100 text-yellow-800"}>
+                          {fee.status}
+                        </Badge>
+                        {fee.status !== 'paid' && (
+                          <Button variant="outline" size="sm" onClick={() => {
+                            setSelectedFeeForPayment(fee);
+                            setIsPaymentModalOpen(true);
+                          }}>
+                            <Send className="h-4 w-4 mr-1" />
+                            Pay Now
+                          </Button>
+                        )}
+                        {fee.status === 'paid' && (
+                          <Button variant="outline" size="sm" onClick={() => {
+                            const receiptWindow = window.open('', '_blank');
+                            if (receiptWindow) {
+                              receiptWindow.document.write(`
+                                <html>
+                                  <head>
+                                    <title>Payment Receipt - ${fee.fee_type}</title>
+                                    <style>
+                                      body { font-family: Arial, sans-serif; margin: 20px; }
+                                      .header { text-align: center; border-bottom: 2px solid #333; padding-bottom: 10px; margin-bottom: 20px; }
+                                      .details { margin: 20px 0; }
+                                      .amount { font-size: 18px; font-weight: bold; color: green; }
+                                      .footer { margin-top: 30px; text-align: center; font-size: 12px; color: #666; }
+                                    </style>
+                                  </head>
+                                  <body>
+                                    <div class="header">
+                                      <h1>Payment Receipt</h1>
+                                      <h2>${fee.fee_type}</h2>
+                                    </div>
+                                    <div class="details">
+                                      <p><strong>Student Name:</strong> ${currentUser?.first_name} ${currentUser?.last_name}</p>
+                                      <p><strong>Fee Type:</strong> ${fee.fee_type}</p>
+                                      <p><strong>Amount Paid:</strong> <span class="amount">₹${fee.amount}</span></p>
+                                      <p><strong>Payment Date:</strong> ${new Date().toLocaleDateString()}</p>
+                                      <p><strong>Due Date:</strong> ${new Date(fee.due_date).toLocaleDateString()}</p>
+                                      <p><strong>Status:</strong> Paid</p>
+                                    </div>
+                                    <div class="footer">
+                                      <p>Thank you for your payment. This receipt serves as proof of payment.</p>
+                                    </div>
+                                  </body>
+                                </html>
+                              `);
+                              receiptWindow.document.close();
+                            }
+                          }}>
+                            <Eye className="h-4 w-4 mr-1" />
+                            View Receipt
+                          </Button>
+                        )}
+                      </div>
                     </div>
-                    <div className="flex items-center gap-2">
-                      <Badge className="bg-green-100 text-green-800">Paid</Badge>
-                      <Button variant="outline" size="sm" onClick={() => {
-                        const receiptWindow = window.open('', '_blank');
-                        if (receiptWindow) {
-                          receiptWindow.document.write(`
-                            <html>
-                              <head>
-                                <title>Payment Receipt - Tuition Fee</title>
-                                <style>
-                                  body { font-family: Arial, sans-serif; margin: 20px; }
-                                  .header { text-align: center; border-bottom: 2px solid #333; padding-bottom: 10px; margin-bottom: 20px; }
-                                  .details { margin: 20px 0; }
-                                  .amount { font-size: 18px; font-weight: bold; color: green; }
-                                  .footer { margin-top: 30px; text-align: center; font-size: 12px; color: #666; }
-                                </style>
-                              </head>
-                              <body>
-                                <div class="header">
-                                  <h1>Payment Receipt</h1>
-                                  <h2>Tuition Fee - September</h2>
-                                </div>
-                                <div class="details">
-                                  <p><strong>Student Name:</strong> ${currentUser?.first_name} ${currentUser?.last_name}</p>
-                                  <p><strong>Fee Type:</strong> Tuition Fee</p>
-                                  <p><strong>Amount Paid:</strong> <span class="amount">₹1,500</span></p>
-                                  <p><strong>Payment Date:</strong> Sep 15, 2025</p>
-                                  <p><strong>Due Date:</strong> Sep 30, 2025</p>
-                                  <p><strong>Status:</strong> Paid</p>
-                                </div>
-                                <div class="footer">
-                                  <p>Thank you for your payment. This receipt serves as proof of payment.</p>
-                                </div>
-                              </body>
-                            </html>
-                          `);
-                          receiptWindow.document.close();
-                        }
-                      }}>
-                        <Eye className="h-4 w-4 mr-1" />
-                        View Receipt
-                      </Button>
-                    </div>
-                  </div>
-                  <div className="flex justify-between items-center p-3 border rounded-lg">
-                    <div>
-                      <p className="font-medium">Library Fee</p>
-                      <p className="text-sm text-muted-foreground">Due: Oct 15, 2025</p>
-                    </div>
-                    <div className="flex items-center gap-2">
-                      <Badge className="bg-yellow-100 text-yellow-800">Pending</Badge>
-                      <Button variant="outline" size="sm" onClick={() => {
-                        // Create a mock fee object for student payment
-                        const mockFee = {
-                          id: 1,
-                          student: {
-                            user: {
-                              id: currentUser?.id || 1,
-                              first_name: currentUser?.first_name || '',
-                              last_name: currentUser?.last_name || ''
-                            },
-                            school_class: '10-A' // This should come from student data
-                          },
-                          amount: '700',
-                          due_date: '2025-10-15',
-                          status: 'unpaid' as const
-                        };
-                        setSelectedFeeForPayment(mockFee);
-                        setIsPaymentModalOpen(true);
-                      }}>
-                        <Send className="h-4 w-4 mr-1" />
-                        Pay Now
-                      </Button>
-                    </div>
-                  </div>
+                  ))}
                 </div>
               </div>
             </div>

@@ -111,6 +111,22 @@ class FeeSerializer(serializers.ModelSerializer):
         model = Fee
         fields = '__all__'
 
+class PaymentSerializer(serializers.ModelSerializer):
+    fee = FeeSerializer(read_only=True)
+    processed_by = UserSerializer(read_only=True)
+
+    class Meta:
+        model = Payment
+        fields = '__all__'
+        read_only_fields = ['payment_date', 'processed_by']
+
+    def create(self, validated_data):
+        # Set the processed_by field to the current user
+        request = self.context.get('request')
+        if request and hasattr(request, 'user'):
+            validated_data['processed_by'] = request.user
+        return super().create(validated_data)
+
 class AttendanceSerializer(serializers.ModelSerializer):
     class Meta:
         model = Attendance
@@ -127,9 +143,51 @@ class LeaveRequestSerializer(serializers.ModelSerializer):
       return super().create(validated_data)
 
 class AssignmentSerializer(serializers.ModelSerializer):
+    teacher = TeacherSerializer(read_only=True)
     class Meta:
         model = Assignment
-        fields = ['id', 'title', 'description', 'due_date', 'school_class']
+        fields = ['id', 'title', 'description', 'due_date', 'school_class', 'teacher', 'created_at', 'allow_file_upload']
+        read_only_fields = ['created_at']
+
+    def create(self, validated_data):
+        # Set the teacher based on the current user
+        request = self.context.get('request')
+        if request and hasattr(request, 'user'):
+            try:
+                teacher = Teacher.objects.get(user=request.user)
+                validated_data['teacher'] = teacher
+            except Teacher.DoesNotExist:
+                raise serializers.ValidationError("Teacher profile not found for current user.")
+        return super().create(validated_data)
+
+class AssignmentSubmissionSerializer(serializers.ModelSerializer):
+    student = StudentSerializer(read_only=True)
+    assignment = AssignmentSerializer(read_only=True)
+    graded_by = TeacherSerializer(read_only=True)
+    is_late = serializers.SerializerMethodField()
+
+    class Meta:
+        model = AssignmentSubmission
+        fields = [
+            'id', 'assignment', 'student', 'submitted_at', 'status', 'text_content',
+            'file_name', 'file_data', 'file_mime_type', 'grade', 'feedback',
+            'graded_at', 'graded_by', 'is_late'
+        ]
+        read_only_fields = ['submitted_at', 'graded_at', 'graded_by']
+
+    def get_is_late(self, obj):
+        return obj.is_late()
+
+    def create(self, validated_data):
+        # Set the student based on the current user
+        request = self.context.get('request')
+        if request and hasattr(request, 'user'):
+            try:
+                student = Student.objects.get(user=request.user)
+                validated_data['student'] = student
+            except Student.DoesNotExist:
+                raise serializers.ValidationError("Student profile not found for current user.")
+        return super().create(validated_data)
 class SchoolClassSerializer(serializers.ModelSerializer):
     class Meta:
         model = SchoolClass
@@ -154,6 +212,37 @@ class SchoolSerializer(serializers.ModelSerializer):
                 return request.build_absolute_uri(obj.logo.url)
         return None
 
+class SchoolSettingSerializer(serializers.ModelSerializer):
+    file_url = serializers.SerializerMethodField()
+
+    class Meta:
+        model = SchoolSetting
+        fields = [
+            'id', 'key', 'label', 'value', 'setting_type', 'required',
+            'description', 'file_data', 'file_name', 'file_mime_type',
+            'file_url', 'created_at', 'updated_at'
+        ]
+        read_only_fields = ['created_at', 'updated_at', 'file_url']
+
+    def get_file_url(self, obj):
+        if obj.file_data and obj.file_mime_type:
+            # For binary data, we could return a data URL or serve it via a view
+            # For now, return None as we'll handle file display on frontend
+            return None
+        return None
+
+    def create(self, validated_data):
+        # Get the school (assuming single school setup)
+        school = School.objects.first()
+        if not school:
+            school = School.objects.create(
+                name="Springfield High School",
+                academic_year="2024-2025",
+                school_timings="8:00 AM - 3:00 PM"
+            )
+        validated_data['school'] = school
+        return super().create(validated_data)
+
 class GradeSerializer(serializers.ModelSerializer):
     assignment = AssignmentSerializer(read_only=True)
     class Meta:
@@ -169,6 +258,47 @@ class SetPasswordSerializer(serializers.Serializer):
 
     def validate_new_password(self, value):
         # You can add password strength validation here if desired
+        if len(value) < 8:
+            raise serializers.ValidationError("Password must be at least 8 characters long.")
+        return value
+
+class PasswordResetRequestSerializer(serializers.Serializer):
+    """
+    Serializer for password reset request.
+    Accepts either username or email.
+    """
+    identifier = serializers.CharField(required=True, help_text="Username or email address")
+
+    def validate_identifier(self, value):
+        if not value:
+            raise serializers.ValidationError("This field is required.")
+
+        # Check if it's a valid email or username format
+        from django.core.validators import validate_email
+        import re
+
+        try:
+            validate_email(value)
+            # It's a valid email, check if user exists
+            if not User.objects.filter(email__iexact=value).exists():
+                raise serializers.ValidationError("No account found with this email address.")
+        except:
+            # Not a valid email, treat as username
+            if not re.match(r'^[a-zA-Z0-9]{3,20}$', value):
+                raise serializers.ValidationError("Please enter a valid email address or username (3-20 alphanumeric characters).")
+            if not User.objects.filter(username__iexact=value).exists():
+                raise serializers.ValidationError("No account found with this username.")
+
+        return value
+
+class PasswordResetConfirmSerializer(serializers.Serializer):
+    """
+    Serializer for password reset confirmation.
+    """
+    token = serializers.CharField(required=True)
+    new_password = serializers.CharField(required=True, style={'input_type': 'password'})
+
+    def validate_new_password(self, value):
         if len(value) < 8:
             raise serializers.ValidationError("Password must be at least 8 characters long.")
         return value
@@ -189,6 +319,42 @@ class TaskSerializer(serializers.ModelSerializer):
             'due_date', 'due_time', 'created_at', 'updated_at', 'completed_at'
         ]
         read_only_fields = ['created_at', 'updated_at', 'completed_at']
+
+    def create(self, validated_data):
+        # Set the teacher based on the current user
+        request = self.context.get('request')
+        if request and hasattr(request, 'user'):
+            try:
+                teacher = Teacher.objects.get(user=request.user)
+                validated_data['teacher'] = teacher
+            except Teacher.DoesNotExist:
+                raise serializers.ValidationError("Teacher profile not found for current user.")
+        return super().create(validated_data)
+
+# === Reimbursement Serializers ===
+
+class ReimbursementTypeSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = ReimbursementType
+        fields = ['id', 'name', 'description', 'max_amount', 'requires_approval', 'created_at']
+        read_only_fields = ['created_at']
+
+class ReimbursementSerializer(serializers.ModelSerializer):
+    teacher = serializers.SerializerMethodField()
+    reimbursement_type = ReimbursementTypeSerializer(read_only=True)
+    reviewed_by = UserSerializer(read_only=True)
+
+    class Meta:
+        model = Reimbursement
+        fields = [
+            'id', 'teacher', 'reimbursement_type', 'amount', 'description',
+            'receipt_file_name', 'receipt_file_data', 'receipt_file_mime_type',
+            'status', 'submitted_at', 'reviewed_at', 'reviewed_by', 'review_notes'
+        ]
+        read_only_fields = ['submitted_at', 'reviewed_at', 'reviewed_by']
+
+    def get_teacher(self, obj):
+        return TeacherSerializer(obj.teacher).data
 
     def create(self, validated_data):
         # Set the teacher based on the current user

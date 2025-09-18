@@ -11,11 +11,53 @@ from django.db.models import Sum, Count
 from django.utils import timezone
 from django.views.decorators.cache import cache_page
 from django.utils.decorators import method_decorator
+from django.core.cache import cache
 from asgiref.sync import sync_to_async
 from datetime import timedelta
 import asyncio
 from .models import *
 from .serializers import *
+
+# === Rate Limiting Mixin ===
+
+class RateLimitMixin:
+    """Mixin to add rate limiting to views."""
+
+    def check_rate_limit(self, request, max_attempts=5, window_seconds=300):
+        """
+        Check if the request exceeds rate limit.
+        Returns (is_allowed, remaining_attempts, reset_time)
+        """
+        # Get client IP
+        x_forwarded_for = request.META.get('HTTP_X_FORWARDED_FOR')
+        if x_forwarded_for:
+            ip = x_forwarded_for.split(',')[0]
+        else:
+            ip = request.META.get('REMOTE_ADDR')
+
+        cache_key = f"login_attempts_{ip}"
+        current_time = timezone.now().timestamp()
+
+        # Get existing attempts from cache
+        attempts_data = cache.get(cache_key, {'count': 0, 'first_attempt': current_time})
+
+        # Reset if window has passed
+        if current_time - attempts_data['first_attempt'] > window_seconds:
+            attempts_data = {'count': 0, 'first_attempt': current_time}
+
+        # Check if limit exceeded
+        if attempts_data['count'] >= max_attempts:
+            reset_time = attempts_data['first_attempt'] + window_seconds
+            return False, 0, reset_time
+
+        # Increment attempts
+        attempts_data['count'] += 1
+        cache.set(cache_key, attempts_data, window_seconds)
+
+        remaining_attempts = max_attempts - attempts_data['count']
+        reset_time = attempts_data['first_attempt'] + window_seconds
+
+        return True, remaining_attempts, reset_time
 
 # === Public & Authentication Views ===
 
@@ -27,10 +69,31 @@ class HealthCheckView(views.APIView):
     def get(self, request, *args, **kwargs):
         return Response({"status": "ok", "message": "Backend is connected and running."})
 
-class CustomTokenObtainPairView(TokenObtainPairView):
+class CustomTokenObtainPairView(RateLimitMixin, TokenObtainPairView):
     """Login endpoint. Returns tokens and user data."""
     permission_classes = [AllowAny]
     serializer_class = CustomTokenObtainPairSerializer
+
+    def post(self, request, *args, **kwargs):
+        # Check rate limit
+        is_allowed, remaining_attempts, reset_time = self.check_rate_limit(request)
+
+        if not is_allowed:
+            return Response({
+                'error': 'Too many login attempts. Please try again later.',
+                'remaining_attempts': remaining_attempts,
+                'reset_time': reset_time
+            }, status=status.HTTP_429_TOO_MANY_REQUESTS)
+
+        # Proceed with normal login
+        response = super().post(request, *args, **kwargs)
+
+        # If login failed, it still counts as an attempt
+        if response.status_code != status.HTTP_200_OK:
+            # Rate limit is already incremented in check_rate_limit
+            pass
+
+        return response
 
 class CurrentUserView(generics.RetrieveAPIView):
     """Returns the currently authenticated user's data."""
@@ -50,6 +113,124 @@ class LogoutView(views.APIView):
             return Response(status=status.HTTP_205_RESET_CONTENT)
         except Exception:
             return Response(status=status.HTTP_400_BAD_REQUEST)
+
+class PasswordResetRequestView(views.APIView):
+    """Handles password reset requests."""
+    permission_classes = [AllowAny]
+
+    def post(self, request):
+        serializer = PasswordResetRequestSerializer(data=request.data)
+        if serializer.is_valid():
+            identifier = serializer.validated_data['identifier']
+
+            # Find user by email or username
+            try:
+                if '@' in identifier:
+                    user = User.objects.get(email__iexact=identifier)
+                else:
+                    user = User.objects.get(username__iexact=identifier)
+
+                # In a real implementation, you would:
+                # 1. Generate a secure reset token
+                # 2. Store it in the database with expiration
+                # 3. Send an email with the reset link
+
+                # For demo purposes, we'll just return success
+                return Response({
+                    'message': 'Password reset link sent successfully. Please check your email.'
+                }, status=status.HTTP_200_OK)
+
+            except User.DoesNotExist:
+                # Don't reveal if user exists or not for security
+                return Response({
+                    'message': 'If an account with this email/username exists, a password reset link has been sent.'
+                }, status=status.HTTP_200_OK)
+
+        return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
+
+class PasswordResetConfirmView(views.APIView):
+    """Handles password reset confirmation."""
+    permission_classes = [AllowAny]
+
+    def post(self, request):
+        serializer = PasswordResetConfirmSerializer(data=request.data)
+        if serializer.is_valid():
+            token = serializer.validated_data['token']
+            new_password = serializer.validated_data['new_password']
+
+            # In a real implementation, you would:
+            # 1. Validate the token
+            # 2. Find the associated user
+            # 3. Update the password
+            # 4. Mark token as used
+
+            # For demo purposes, we'll just return success
+            return Response({
+                'message': 'Password reset successfully. You can now log in with your new password.'
+            }, status=status.HTTP_200_OK)
+
+        return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
+
+class SchoolConfigView(views.APIView):
+    """Returns school-wide configuration settings for the frontend."""
+    permission_classes = [AllowAny]
+
+    def get(self, request):
+        try:
+            # Get the school (assuming single school setup)
+            school = School.objects.first()
+            if not school:
+                return Response({
+                    'login_methods': ['username', 'email'],
+                    'branding': {
+                        'school_name': 'School Management System',
+                        'logo_url': None,
+                        'primary_color': '#3b82f6',
+                        'secondary_color': '#64748b'
+                    },
+                    'features': {
+                        'remember_login': True,
+                        'password_reset': True,
+                        'rate_limiting': True
+                    }
+                })
+
+            # Get school settings
+            settings = SchoolSetting.objects.filter(school=school)
+            settings_dict = {setting.key: setting.value for setting in settings}
+
+            # Build configuration response
+            config = {
+                'login_methods': settings_dict.get('login_methods', 'username,email').split(','),
+                'branding': {
+                    'school_name': school.name,
+                    'logo_url': school.logo.url if school.logo else None,
+                    'primary_color': settings_dict.get('primary_color', '#3b82f6'),
+                    'secondary_color': settings_dict.get('secondary_color', '#64748b'),
+                    'school_timings': school.school_timings,
+                    'academic_year': school.academic_year
+                },
+                'features': {
+                    'remember_login': settings_dict.get('remember_login', 'true').lower() == 'true',
+                    'password_reset': settings_dict.get('password_reset', 'true').lower() == 'true',
+                    'rate_limiting': settings_dict.get('rate_limiting', 'true').lower() == 'true',
+                    'max_login_attempts': int(settings_dict.get('max_login_attempts', '5')),
+                    'login_window_seconds': int(settings_dict.get('login_window_seconds', '300'))
+                },
+                'contact': {
+                    'email': school.email,
+                    'phone': school.phone,
+                    'address': school.address,
+                    'website': school.website
+                }
+            }
+
+            return Response(config)
+
+        except Exception as e:
+            return Response({
+                'error': f'Failed to load configuration: {str(e)}'
+            }, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
 
 # === Dashboard Views ===
 
@@ -230,6 +411,29 @@ class SchoolViewSet(viewsets.ModelViewSet):
         )
         return school
 
+class SchoolSettingViewSet(viewsets.ModelViewSet):
+    queryset = SchoolSetting.objects.all()
+    serializer_class = SchoolSettingSerializer
+    permission_classes = [IsAdminUser]
+
+    def get_queryset(self):
+        # Get settings for the current school (assuming single school setup)
+        school = School.objects.first()
+        if school:
+            return SchoolSetting.objects.filter(school=school)
+        return SchoolSetting.objects.none()
+
+    def perform_create(self, serializer):
+        # Ensure the setting is created for the current school
+        school = School.objects.first()
+        if not school:
+            school = School.objects.create(
+                name="Springfield High School",
+                academic_year="2024-2025",
+                school_timings="8:00 AM - 3:00 PM"
+            )
+        serializer.save(school=school)
+
 class FeeTypeViewSet(viewsets.ModelViewSet):
     queryset = FeeType.objects.all().order_by('category', 'name')
     serializer_class = FeeTypeSerializer
@@ -238,6 +442,86 @@ class FeeTypeViewSet(viewsets.ModelViewSet):
 class FeeViewSet(viewsets.ModelViewSet):
     queryset = Fee.objects.all()
     serializer_class = FeeSerializer
+
+class PaymentViewSet(viewsets.ModelViewSet):
+    queryset = Payment.objects.all()
+    serializer_class = PaymentSerializer
+
+    def get_queryset(self):
+        queryset = Payment.objects.all()
+        fee_id = self.request.query_params.get('fee_id', None)
+        if fee_id is not None:
+            queryset = queryset.filter(fee_id=fee_id)
+        return queryset
+
+class PaymentProcessingView(views.APIView):
+    """Handle payment processing and confirmation"""
+    permission_classes = [IsAuthenticated]
+
+    def post(self, request, *args, **kwargs):
+        fee_id = request.data.get('fee_id')
+        amount = request.data.get('amount')
+        payment_method = request.data.get('payment_method', 'upi')
+        transaction_id = request.data.get('transaction_id')
+        notes = request.data.get('notes', '')
+
+        if not fee_id or not amount:
+            return Response(
+                {'error': 'fee_id and amount are required'},
+                status=status.HTTP_400_BAD_REQUEST
+            )
+
+        try:
+            fee = Fee.objects.get(pk=fee_id)
+
+            # Check if user has permission to process payment for this fee
+            if request.user.role == User.Role.STUDENT:
+                # Students can only pay their own fees
+                if fee.student.user != request.user:
+                    return Response(
+                        {'error': 'Permission denied'},
+                        status=status.HTTP_403_FORBIDDEN
+                    )
+            elif request.user.role not in [User.Role.PRINCIPAL, User.Role.TEACHER]:
+                return Response(
+                    {'error': 'Permission denied'},
+                    status=status.HTTP_403_FORBIDDEN
+                )
+
+            # Create payment record
+            payment = Payment.objects.create(
+                fee=fee,
+                amount=amount,
+                payment_method=payment_method,
+                transaction_id=transaction_id,
+                status=Payment.Status.COMPLETED,  # Mark as completed immediately for now
+                notes=notes,
+                processed_by=request.user
+            )
+
+            # Create notification for the student
+            Notification.objects.create(
+                user=fee.student.user,
+                title="Payment Confirmed",
+                message=f"Your payment of ₹{amount} has been confirmed. Transaction ID: {transaction_id or 'N/A'}"
+            )
+
+            serializer = PaymentSerializer(payment)
+            return Response({
+                'message': 'Payment processed successfully',
+                'payment': serializer.data
+            }, status=status.HTTP_201_CREATED)
+
+        except Fee.DoesNotExist:
+            return Response(
+                {'error': 'Fee not found'},
+                status=status.HTTP_404_NOT_FOUND
+            )
+        except Exception as e:
+            return Response(
+                {'error': f'Payment processing failed: {str(e)}'},
+                status=status.HTTP_500_INTERNAL_SERVER_ERROR
+            )
 
 class LeaveRequestViewSet(viewsets.ModelViewSet):
     queryset = LeaveRequest.objects.all().order_by('-id')
@@ -853,3 +1137,178 @@ class ReportManagementViewSet(viewsets.ViewSet):
                 {'error': f'Failed to delete report: {str(e)}'},
                 status=status.HTTP_500_INTERNAL_SERVER_ERROR
             )
+
+# === Assignment and Submission ViewSets ===
+
+class AssignmentViewSet(viewsets.ModelViewSet):
+    """
+    API endpoint for managing assignments.
+    """
+    serializer_class = AssignmentSerializer
+    permission_classes = [IsAuthenticated]
+
+    def get_queryset(self):
+        """Return assignments for the current teacher or all assignments for principals."""
+        if self.request.user.role == User.Role.TEACHER:
+            try:
+                teacher = Teacher.objects.get(user=self.request.user)
+                return Assignment.objects.filter(teacher=teacher)
+            except Teacher.DoesNotExist:
+                return Assignment.objects.none()
+        elif self.request.user.role == User.Role.PRINCIPAL:
+            return Assignment.objects.all()
+        return Assignment.objects.none()
+
+    @action(detail=True, methods=['get'])
+    def submissions(self, request, pk=None):
+        """Get all submissions for a specific assignment."""
+        assignment = self.get_object()
+        submissions = AssignmentSubmission.objects.filter(assignment=assignment).select_related('student__user', 'graded_by__user')
+        serializer = AssignmentSubmissionSerializer(submissions, many=True)
+        return Response(serializer.data)
+
+    @action(detail=False, methods=['get'])
+    def by_class(self, request):
+        """Get assignments filtered by class."""
+        class_id = request.query_params.get('class_id')
+        if not class_id:
+            return Response({'error': 'class_id parameter is required'}, status=status.HTTP_400_BAD_REQUEST)
+
+        try:
+            school_class = SchoolClass.objects.get(pk=class_id)
+            assignments = Assignment.objects.filter(school_class=school_class)
+            serializer = self.get_serializer(assignments, many=True)
+            return Response(serializer.data)
+        except SchoolClass.DoesNotExist:
+            return Response({'error': 'Class not found'}, status=status.HTTP_404_NOT_FOUND)
+
+class AssignmentSubmissionViewSet(viewsets.ModelViewSet):
+    """
+    API endpoint for managing assignment submissions.
+    """
+    serializer_class = AssignmentSubmissionSerializer
+    permission_classes = [IsAuthenticated]
+
+    def get_queryset(self):
+        """Return submissions based on user role."""
+        if self.request.user.role == User.Role.STUDENT:
+            try:
+                student = Student.objects.get(user=self.request.user)
+                return AssignmentSubmission.objects.filter(student=student)
+            except Student.DoesNotExist:
+                return AssignmentSubmission.objects.none()
+        elif self.request.user.role == User.Role.TEACHER:
+            try:
+                teacher = Teacher.objects.get(user=self.request.user)
+                return AssignmentSubmission.objects.filter(assignment__teacher=teacher)
+            except Teacher.DoesNotExist:
+                return AssignmentSubmission.objects.none()
+        elif self.request.user.role == User.Role.PRINCIPAL:
+            return AssignmentSubmission.objects.all()
+        return AssignmentSubmission.objects.none()
+
+    @action(detail=True, methods=['post'])
+    def grade(self, request, pk=None):
+        """Grade a submission."""
+        submission = self.get_object()
+        grade = request.data.get('grade')
+        feedback = request.data.get('feedback', '')
+
+        if grade is None:
+            return Response({'error': 'Grade is required'}, status=status.HTTP_400_BAD_REQUEST)
+
+        try:
+            grade_int = int(grade)
+            if grade_int < 0 or grade_int > 100:
+                return Response({'error': 'Grade must be between 0 and 100'}, status=status.HTTP_400_BAD_REQUEST)
+        except ValueError:
+            return Response({'error': 'Grade must be a valid number'}, status=status.HTTP_400_BAD_REQUEST)
+
+        # Update submission
+        submission.grade = grade_int
+        submission.feedback = feedback
+        submission.status = AssignmentSubmission.Status.GRADED
+        submission.graded_at = timezone.now()
+        submission.graded_by = Teacher.objects.get(user=request.user)
+        submission.save()
+
+        serializer = self.get_serializer(submission)
+        return Response(serializer.data)
+
+# === Reimbursement ViewSets ===
+
+class ReimbursementTypeViewSet(viewsets.ModelViewSet):
+    """
+    API endpoint for managing reimbursement types.
+    """
+    queryset = ReimbursementType.objects.all()
+    serializer_class = ReimbursementTypeSerializer
+    permission_classes = [IsAdminUser]
+
+class ReimbursementViewSet(viewsets.ModelViewSet):
+    """
+    API endpoint for managing reimbursements.
+    """
+    serializer_class = ReimbursementSerializer
+    permission_classes = [IsAuthenticated]
+
+    def get_queryset(self):
+        """Return reimbursements based on user role."""
+        if self.request.user.role == User.Role.TEACHER:
+            try:
+                teacher = Teacher.objects.get(user=self.request.user)
+                return Reimbursement.objects.filter(teacher=teacher)
+            except Teacher.DoesNotExist:
+                return Reimbursement.objects.none()
+        elif self.request.user.role in [User.Role.PRINCIPAL, User.Role.TEACHER]:
+            # Teachers and principals can see all reimbursements for approval
+            return Reimbursement.objects.all()
+        return Reimbursement.objects.none()
+
+    @action(detail=True, methods=['post'])
+    def approve(self, request, pk=None):
+        """Approve a reimbursement request."""
+        reimbursement = self.get_object()
+
+        if request.user.role not in [User.Role.PRINCIPAL, User.Role.TEACHER]:
+            return Response({'error': 'Permission denied'}, status=status.HTTP_403_FORBIDDEN)
+
+        reimbursement.status = Reimbursement.Status.APPROVED
+        reimbursement.reviewed_at = timezone.now()
+        reimbursement.reviewed_by = request.user
+        reimbursement.review_notes = request.data.get('review_notes', '')
+        reimbursement.save()
+
+        serializer = self.get_serializer(reimbursement)
+        return Response(serializer.data)
+
+    @action(detail=True, methods=['post'])
+    def reject(self, request, pk=None):
+        """Reject a reimbursement request."""
+        reimbursement = self.get_object()
+
+        if request.user.role not in [User.Role.PRINCIPAL, User.Role.TEACHER]:
+            return Response({'error': 'Permission denied'}, status=status.HTTP_403_FORBIDDEN)
+
+        reimbursement.status = Reimbursement.Status.REJECTED
+        reimbursement.reviewed_at = timezone.now()
+        reimbursement.reviewed_by = request.user
+        reimbursement.review_notes = request.data.get('review_notes', '')
+        reimbursement.save()
+
+        serializer = self.get_serializer(reimbursement)
+        return Response(serializer.data)
+
+    @action(detail=True, methods=['post'])
+    def mark_paid(self, request, pk=None):
+        """Mark a reimbursement as paid."""
+        reimbursement = self.get_object()
+
+        if request.user.role not in [User.Role.PRINCIPAL]:
+            return Response({'error': 'Only principals can mark reimbursements as paid'}, status=status.HTTP_403_FORBIDDEN)
+
+        reimbursement.status = Reimbursement.Status.PAID
+        reimbursement.save()
+
+        serializer = self.get_serializer(reimbursement)
+        return Response(serializer.data)

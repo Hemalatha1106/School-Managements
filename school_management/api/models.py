@@ -65,6 +65,36 @@ class SchoolClass(models.Model):
     def __str__(self):
         return self.name
 
+# === Dynamic School Settings Model ===
+
+class SchoolSetting(models.Model):
+    class SettingType(models.TextChoices):
+        TEXT = 'text', 'Text'
+        EMAIL = 'email', 'Email'
+        URL = 'url', 'URL'
+        TEXTAREA = 'textarea', 'Textarea'
+        FILE = 'file', 'File'
+
+    school = models.ForeignKey(School, on_delete=models.CASCADE, related_name='settings')
+    key = models.CharField(max_length=100, help_text="Unique key for the setting")
+    label = models.CharField(max_length=200, help_text="Display label for the setting")
+    value = models.TextField(blank=True, help_text="The setting value")
+    setting_type = models.CharField(max_length=20, choices=SettingType.choices, default=SettingType.TEXT)
+    required = models.BooleanField(default=False, help_text="Whether this setting is required")
+    description = models.TextField(blank=True, help_text="Optional description")
+    file_data = models.BinaryField(blank=True, null=True, help_text="Binary data for file uploads")
+    file_name = models.CharField(max_length=255, blank=True, help_text="Original file name")
+    file_mime_type = models.CharField(max_length=100, blank=True, help_text="File MIME type")
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        unique_together = ('school', 'key')
+        ordering = ['created_at']
+
+    def __str__(self):
+        return f"{self.school.name}: {self.label}"
+
 class Student(models.Model):
     user = models.OneToOneField(User, on_delete=models.CASCADE, primary_key=True, limit_choices_to={'role': User.Role.STUDENT})
     school_class = models.ForeignKey(SchoolClass, on_delete=models.SET_NULL, null=True, blank=True, related_name='students')
@@ -112,13 +142,44 @@ class Assignment(models.Model):
     description = models.TextField(blank=True)
     due_date = models.DateField()
     school_class = models.ForeignKey(SchoolClass, on_delete=models.CASCADE, related_name='assignments')
+    teacher = models.ForeignKey(Teacher, on_delete=models.CASCADE, related_name='created_assignments')
+    created_at = models.DateTimeField(auto_now_add=True)
+    allow_file_upload = models.BooleanField(default=True)
 
     def __str__(self):
         return f"{self.title} for {self.school_class.name}"
 
+class AssignmentSubmission(models.Model):
+    class Status(models.TextChoices):
+        SUBMITTED = 'submitted', 'Submitted'
+        GRADED = 'graded', 'Graded'
+        LATE = 'late', 'Late'
+
+    assignment = models.ForeignKey(Assignment, on_delete=models.CASCADE, related_name='submissions')
+    student = models.ForeignKey(Student, on_delete=models.CASCADE, related_name='assignment_submissions')
+    submitted_at = models.DateTimeField(auto_now_add=True)
+    status = models.CharField(max_length=10, choices=Status.choices, default=Status.SUBMITTED)
+    text_content = models.TextField(blank=True)
+    file_name = models.CharField(max_length=255, blank=True)
+    file_data = models.BinaryField(blank=True, null=True)
+    file_mime_type = models.CharField(max_length=100, blank=True)
+    grade = models.PositiveIntegerField(null=True, blank=True)  # Score out of 100
+    feedback = models.TextField(blank=True)
+    graded_at = models.DateTimeField(null=True, blank=True)
+    graded_by = models.ForeignKey(Teacher, on_delete=models.SET_NULL, null=True, blank=True, related_name='graded_submissions')
+
+    class Meta:
+        unique_together = ('assignment', 'student')
+
+    def __str__(self):
+        return f"{self.student.user.get_full_name()} - {self.assignment.title}"
+
+    def is_late(self):
+        return self.submitted_at.date() > self.assignment.due_date
+
 class Grade(models.Model):
     student = models.ForeignKey(Student, on_delete=models.CASCADE, related_name='grades')
-    assignment = models.ForeignKey(Assignment, on_delete=models.CASCADE, related_name='submissions')
+    assignment = models.ForeignKey(Assignment, on_delete=models.CASCADE, related_name='grades')
     score = models.PositiveIntegerField() # Score out of 100
     graded_date = models.DateField(auto_now_add=True)
 
@@ -153,9 +214,53 @@ class Fee(models.Model):
     amount = models.DecimalField(max_digits=10, decimal_places=2)
     due_date = models.DateField()
     status = models.CharField(max_length=10, choices=Status.choices, default=Status.UNPAID)
-    
+
     def __str__(self):
         return f"Fee for {self.student} due {self.due_date} - {self.status}"
+
+class Payment(models.Model):
+    class PaymentMethod(models.TextChoices):
+        UPI = 'upi', 'UPI'
+        CASH = 'cash', 'Cash'
+        BANK_TRANSFER = 'bank_transfer', 'Bank Transfer'
+        CHEQUE = 'cheque', 'Cheque'
+        OTHER = 'other', 'Other'
+
+    class Status(models.TextChoices):
+        PENDING = 'pending', 'Pending'
+        COMPLETED = 'completed', 'Completed'
+        FAILED = 'failed', 'Failed'
+        CANCELLED = 'cancelled', 'Cancelled'
+
+    fee = models.ForeignKey(Fee, on_delete=models.CASCADE, related_name='payments')
+    amount = models.DecimalField(max_digits=10, decimal_places=2)
+    payment_method = models.CharField(max_length=20, choices=PaymentMethod.choices, default=PaymentMethod.UPI)
+    transaction_id = models.CharField(max_length=100, blank=True, null=True, help_text="UPI transaction ID or reference number")
+    status = models.CharField(max_length=10, choices=Status.choices, default=Status.PENDING)
+    payment_date = models.DateTimeField(auto_now_add=True)
+    notes = models.TextField(blank=True, null=True)
+    processed_by = models.ForeignKey(User, on_delete=models.SET_NULL, null=True, blank=True, related_name='processed_payments')
+
+    class Meta:
+        ordering = ['-payment_date']
+
+    def __str__(self):
+        return f"Payment of ₹{self.amount} for {self.fee.student} - {self.status}"
+
+    def save(self, *args, **kwargs):
+        # If payment is completed and fee is not already paid, update fee status
+        if self.status == self.Status.COMPLETED and self.fee.status != Fee.Status.PAID:
+            # Check if total payments for this fee equal or exceed the fee amount
+            total_paid = Payment.objects.filter(
+                fee=self.fee,
+                status=self.Status.COMPLETED
+            ).aggregate(total=models.Sum('amount'))['total'] or 0
+
+            if total_paid + self.amount >= self.fee.amount:
+                self.fee.status = Fee.Status.PAID
+                self.fee.save()
+
+        super().save(*args, **kwargs)
 
 # === Leave & Notification Models ===
 
@@ -233,3 +338,38 @@ class Task(models.Model):
         """Mark the task as in progress."""
         self.status = self.Status.IN_PROGRESS
         self.save()
+
+# === Reimbursement Models ===
+
+class ReimbursementType(models.Model):
+    name = models.CharField(max_length=100, unique=True)
+    description = models.TextField(blank=True)
+    max_amount = models.DecimalField(max_digits=10, decimal_places=2, null=True, blank=True)
+    requires_approval = models.BooleanField(default=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    def __str__(self):
+        return self.name
+
+class Reimbursement(models.Model):
+    class Status(models.TextChoices):
+        PENDING = 'pending', 'Pending'
+        APPROVED = 'approved', 'Approved'
+        REJECTED = 'rejected', 'Rejected'
+        PAID = 'paid', 'Paid'
+
+    teacher = models.ForeignKey(Teacher, on_delete=models.CASCADE, related_name='reimbursements')
+    reimbursement_type = models.ForeignKey(ReimbursementType, on_delete=models.CASCADE, related_name='reimbursements')
+    amount = models.DecimalField(max_digits=10, decimal_places=2)
+    description = models.TextField()
+    receipt_file_name = models.CharField(max_length=255, blank=True)
+    receipt_file_data = models.BinaryField(blank=True, null=True)
+    receipt_file_mime_type = models.CharField(max_length=100, blank=True)
+    status = models.CharField(max_length=10, choices=Status.choices, default=Status.PENDING)
+    submitted_at = models.DateTimeField(auto_now_add=True)
+    reviewed_at = models.DateTimeField(null=True, blank=True)
+    reviewed_by = models.ForeignKey(User, on_delete=models.SET_NULL, null=True, blank=True, related_name='reviewed_reimbursements')
+    review_notes = models.TextField(blank=True)
+
+    def __str__(self):
+        return f"{self.teacher.user.get_full_name()} - {self.reimbursement_type.name} - ₹{self.amount}"

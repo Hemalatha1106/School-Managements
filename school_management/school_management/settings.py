@@ -31,6 +31,12 @@ INSTALLED_APPS = [
 # Set the custom user model to the one in our 'api' app
 AUTH_USER_MODEL = 'api.User'
 
+# Custom authentication backends
+AUTHENTICATION_BACKENDS = [
+    'api.auth_backends.EmailOrUsernameModelBackend',
+    'django.contrib.auth.backends.ModelBackend',
+]
+
 MIDDLEWARE = [
     'django.middleware.security.SecurityMiddleware',
     'django.contrib.sessions.middleware.SessionMiddleware',

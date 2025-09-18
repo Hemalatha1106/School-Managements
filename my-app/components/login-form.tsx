@@ -7,14 +7,19 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Alert, AlertDescription } from "@/components/ui/alert"
+import { Checkbox } from "@/components/ui/checkbox"
 import { useAuth } from "@/lib/auth-context"
-import { Loader2, GraduationCap, Eye, EyeOff } from "lucide-react"
+import { Loader2, GraduationCap, Eye, EyeOff, Mail, User } from "lucide-react"
 
 export function LoginForm() {
   const [username, setUsername] = useState("")
   const [password, setPassword] = useState("")
   const [error, setError] = useState("")
   const [showPassword, setShowPassword] = useState(false)
+  const [rememberMe, setRememberMe] = useState(false)
+  const [inputType, setInputType] = useState<"username" | "email">("username")
+  const [schoolConfig, setSchoolConfig] = useState<any>(null)
+  const [configLoading, setConfigLoading] = useState(true)
   const { login, isLoading, error: authError } = useAuth()
 
   // Clear error when inputs change
@@ -27,13 +32,107 @@ export function LoginForm() {
     if (authError) setError(authError)
   }, [authError])
 
+  // Load remember me state from localStorage
+  useEffect(() => {
+    const remembered = localStorage.getItem("rememberMe")
+    if (remembered === "true") {
+      setRememberMe(true)
+      const savedUsername = localStorage.getItem("savedUsername")
+      if (savedUsername) {
+        setUsername(savedUsername)
+        setInputType(savedUsername.includes("@") ? "email" : "username")
+      }
+    }
+  }, [])
+
+  // Fetch school configuration
+  useEffect(() => {
+    const fetchConfig = async () => {
+      try {
+        const response = await fetch(`${process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000/api"}/config/`)
+        if (response.ok) {
+          const config = await response.json()
+          setSchoolConfig(config)
+        }
+      } catch (error) {
+        console.error("Failed to fetch school config:", error)
+        // Use default config if fetch fails
+        setSchoolConfig({
+          login_methods: ['username', 'email'],
+          branding: {
+            school_name: 'School Management System',
+            logo_url: null,
+            primary_color: '#3b82f6',
+            secondary_color: '#64748b'
+          },
+          features: {
+            remember_login: true,
+            password_reset: true,
+            rate_limiting: true
+          }
+        })
+      } finally {
+        setConfigLoading(false)
+      }
+    }
+
+    fetchConfig()
+  }, [])
+
+  // Validation functions
+  const validateEmail = (email: string): boolean => {
+    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
+    return emailRegex.test(email)
+  }
+
+  const validateUsername = (username: string): boolean => {
+    const usernameRegex = /^[a-zA-Z0-9]{3,20}$/
+    return usernameRegex.test(username)
+  }
+
+  const detectInputType = (input: string): "username" | "email" => {
+    return input.includes("@") ? "email" : "username"
+  }
+
+  const handleUsernameChange = (value: string) => {
+    setUsername(value)
+    setInputType(detectInputType(value))
+  }
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
     setError("")
 
+    // Validate required fields
     if (!username.trim() || !password.trim()) {
       setError("Please fill in all fields")
       return
+    }
+
+    // Validate input format
+    if (inputType === "email" && !validateEmail(username)) {
+      setError("Please enter a valid email address")
+      return
+    }
+
+    if (inputType === "username" && !validateUsername(username)) {
+      setError("Username must be 3-20 alphanumeric characters")
+      return
+    }
+
+    // Validate password length
+    if (password.length < 6) {
+      setError("Password must be at least 6 characters long")
+      return
+    }
+
+    // Handle remember me
+    if (rememberMe) {
+      localStorage.setItem("rememberMe", "true")
+      localStorage.setItem("savedUsername", username)
+    } else {
+      localStorage.removeItem("rememberMe")
+      localStorage.removeItem("savedUsername")
     }
 
     const success = await login(username, password)
@@ -45,13 +144,47 @@ export function LoginForm() {
   const handleDemoLogin = (role: 'admin' | 'teacher' | 'student') => {
     // Pre-fill credentials based on role for demo purposes
     const demoCredentials = {
-      admin: { username: "principal", password: "demo" },
-      teacher: { username: "teacher1", password: "demo" },
-      student: { username: "student1", password: "demo" }
+      admin: { username: "principal", password: "demo123" },
+      teacher: { username: "teacher1", password: "demo123" },
+      student: { username: "student1", password: "demo123" }
     }
 
     setUsername(demoCredentials[role].username)
     setPassword(demoCredentials[role].password)
+  }
+
+  const handleForgotPassword = async () => {
+    if (!username.trim()) {
+      setError("Please enter your email address or username first")
+      return
+    }
+
+    if (inputType === "email" && !validateEmail(username)) {
+      setError("Please enter a valid email address")
+      return
+    }
+
+    try {
+      const response = await fetch(`${process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000/api"}/auth/password-reset/`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ identifier: username }),
+      })
+
+      const data = await response.json()
+
+      if (response.ok) {
+        setError("")
+        alert(data.message || `Password reset link sent to ${username}. Please check your email.`)
+      } else {
+        setError(data.message || "Failed to send password reset link. Please try again.")
+      }
+    } catch (error) {
+      console.error("Password reset error:", error)
+      setError("Network error. Please try again.")
+    }
   }
 
   return (
@@ -70,9 +203,11 @@ export function LoginForm() {
             </div>
           </div>
           <h1 className="text-4xl font-bold bg-gradient-to-r from-blue-600 via-purple-600 to-blue-800 bg-clip-text text-transparent mb-2">
-            School Portal
+            {configLoading ? "School Portal" : (schoolConfig?.branding?.school_name || "School Portal")}
           </h1>
-          <p className="text-muted-foreground text-lg">Secure access to your educational dashboard</p>
+          <p className="text-muted-foreground text-lg">
+            {configLoading ? "Secure access to your educational dashboard" : `Welcome to ${schoolConfig?.branding?.school_name || "School Management System"}`}
+          </p>
         </div>
 
         <Card className="backdrop-blur-sm bg-white/90 dark:bg-slate-800/90 border-white/20 dark:border-slate-700/20 shadow-2xl animate-slide-up" style={{ animationDelay: '0.2s' }}>
@@ -87,19 +222,34 @@ export function LoginForm() {
           <CardContent>
             <form onSubmit={handleSubmit} className="space-y-6">
               <div className="space-y-3">
-                <Label htmlFor="username" className="text-sm font-semibold text-foreground">
-                  Username or Email
+                <Label htmlFor="username" className="text-sm font-semibold text-foreground flex items-center gap-2">
+                  {inputType === "email" ? (
+                    <>
+                      <Mail className="h-4 w-4" />
+                      Email Address
+                    </>
+                  ) : (
+                    <>
+                      <User className="h-4 w-4" />
+                      Username
+                    </>
+                  )}
                 </Label>
                 <Input
                   id="username"
                   type="text"
-                  placeholder="Enter your username or email"
+                  placeholder={inputType === "email" ? "Enter your email address" : "Enter your username"}
                   value={username}
-                  onChange={(e) => setUsername(e.target.value)}
+                  onChange={(e) => handleUsernameChange(e.target.value)}
                   disabled={isLoading}
-                  autoComplete="username"
+                  autoComplete={inputType === "email" ? "email" : "username"}
                   className="h-12 border-2 border-slate-200 dark:border-slate-700 focus:border-blue-500 dark:focus:border-blue-400 rounded-xl transition-all duration-300 bg-white/50 dark:bg-slate-800/50 backdrop-blur-sm"
                 />
+                {username && (
+                  <p className="text-xs text-muted-foreground">
+                    Detected as {inputType === "email" ? "email" : "username"}
+                  </p>
+                )}
               </div>
 
               <div className="space-y-3">
@@ -131,6 +281,25 @@ export function LoginForm() {
                   </button>
                 </div>
               </div>
+
+              {/* Remember Me Checkbox - conditionally shown */}
+              {(!configLoading && schoolConfig?.features?.remember_login !== false) && (
+                <div className="flex items-center space-x-2">
+                  <Checkbox
+                    id="remember"
+                    checked={rememberMe}
+                    onCheckedChange={(checked) => setRememberMe(checked as boolean)}
+                    disabled={isLoading}
+                    className="border-slate-300 dark:border-slate-600"
+                  />
+                  <Label
+                    htmlFor="remember"
+                    className="text-sm font-medium text-foreground cursor-pointer"
+                  >
+                    Remember me for 30 days
+                  </Label>
+                </div>
+              )}
 
               {error && (
                 <Alert variant="destructive" className="border-red-200 dark:border-red-800 bg-red-50 dark:bg-red-900/20 animate-fade-in">
@@ -204,15 +373,19 @@ export function LoginForm() {
               </div>
             </form>
 
-            {/* Forgot password link */}
-            <div className="mt-6 text-center animate-slide-up" style={{ animationDelay: '0.5s' }}>
-              <a
-                href="#"
-                className="text-sm text-blue-600 dark:text-blue-400 hover:text-blue-700 dark:hover:text-blue-300 font-medium transition-colors duration-200 hover:underline"
-              >
-                Forgot your password?
-              </a>
-            </div>
+            {/* Forgot password link - conditionally shown */}
+            {(!configLoading && schoolConfig?.features?.password_reset !== false) && (
+              <div className="mt-6 text-center animate-slide-up" style={{ animationDelay: '0.5s' }}>
+                <button
+                  type="button"
+                  onClick={handleForgotPassword}
+                  disabled={isLoading}
+                  className="text-sm text-blue-600 dark:text-blue-400 hover:text-blue-700 dark:hover:text-blue-300 font-medium transition-colors duration-200 hover:underline disabled:opacity-50 disabled:cursor-not-allowed"
+                >
+                  Forgot your password?
+                </button>
+              </div>
+            )}
           </CardContent>
         </Card>
       </div>

@@ -27,10 +27,12 @@ import {
   Download,
   Eye,
   Calendar,
+  DollarSign,
 } from "lucide-react"
 import { LeaveManagement } from "./leave-management"
 import { TimetableManagement } from "./timetable-management"
 import { FeesManagement } from "./fees-management"
+import { TeacherFeesStructure } from "./teacher-fees-structure"
 
 // --- TypeScript Interfaces for API Data ---
 interface SchoolClass {
@@ -193,11 +195,7 @@ export function TeacherDashboard() {
         // Fetch all required data in parallel for performance
         const [classesRes, studentsRes, tasksRes, todayTasksRes] = await Promise.all([
           api.teachers.classes(currentUser.id),
-          apiClient.get(`/teachers/${currentUser.id}/students/`, {
-            params: {
-              action: ""
-            }
-          }),
+          apiClient.get(`/teachers/${currentUser.id}/students/`),
           api.tasks.list(),
           api.tasks.todayTasks(),
         ])
@@ -263,7 +261,7 @@ export function TeacherDashboard() {
   }
 
   return (
-    <div className="flex flex-col lg:flex-row gap-6">
+    <div className="flex flex-col lg:flex-row gap-6 h-screen overflow-hidden">
       {/* Left Sidebar for Management Links */}
       <aside className="w-full lg:w-64 lg:flex-shrink-0 animate-slide-up">
         <Card className="h-full backdrop-blur-sm bg-white/90 dark:bg-slate-800/90 border border-white/60 dark:border-slate-200/20 shadow-xl">
@@ -283,13 +281,13 @@ export function TeacherDashboard() {
               <Button
                 variant="outline"
                 className="w-full h-12 flex items-center gap-3 justify-start
-                           m-2
-                           bg-white/10 dark:bg-white/5
-                           hover:bg-gradient-to-r hover:from-cyan-50 hover:to-blue-50
-                           dark:hover:from-cyan-900/20 dark:hover:to-blue-900/20
-                           transition-all duration-300 border-2
-                           hover:border-cyan-300 dark:hover:border-cyan-600
-                           font-medium text-black dark:text-white hover:text-black"
+                            m-2
+                            bg-white/10 dark:bg-white/5
+                            hover:bg-gradient-to-r hover:from-cyan-50 hover:to-blue-50
+                            dark:hover:from-cyan-900/20 dark:hover:to-blue-900/20
+                            transition-all duration-300 border-2
+                            hover:border-cyan-300 dark:hover:border-cyan-600
+                            font-medium text-black dark:text-white hover:text-black"
                 onClick={() => setActiveTab("dashboard")}
               >
                 <BarChart3 className="h-4 w-4 text-cyan-600" />
@@ -299,13 +297,13 @@ export function TeacherDashboard() {
               <Button
                 variant="outline"
                 className="w-full h-12 flex items-center gap-3 justify-start
-                           m-2
-                           bg-white/10 dark:bg-white/5
-                           hover:bg-gradient-to-r hover:from-blue-50 hover:to-purple-50
-                           dark:hover:from-blue-900/20 dark:hover:to-purple-900/20
-                           transition-all duration-300 border-2
-                           hover:border-blue-300 dark:hover:border-blue-600
-                           font-medium text-black dark:text-white hover:text-black"
+                            m-2
+                            bg-white/10 dark:bg-white/5
+                            hover:bg-gradient-to-r hover:from-blue-50 hover:to-purple-50
+                            dark:hover:from-blue-900/20 dark:hover:to-purple-900/20
+                            transition-all duration-300 border-2
+                            hover:border-blue-300 dark:hover:border-blue-600
+                            font-medium text-black dark:text-white hover:text-black"
                 onClick={() => setActiveTab("classes")}
               >
                 <BookOpen className="h-4 w-4 text-blue-600" />
@@ -315,13 +313,13 @@ export function TeacherDashboard() {
               <Button
                 variant="outline"
                 className="w-full h-12 flex items-center gap-3 justify-start
-                           m-2
-                           bg-white/10 dark:bg-white/5
-                           hover:bg-gradient-to-r hover:from-green-50 hover:to-emerald-50
-                           dark:hover:from-green-900/20 dark:hover:to-emerald-900/20
-                           transition-all duration-300 border-2
-                           hover:border-green-300 dark:hover:border-green-600
-                           font-medium text-black dark:text-white hover:text-black"
+                            m-2
+                            bg-white/10 dark:bg-white/5
+                            hover:bg-gradient-to-r hover:from-green-50 hover:to-emerald-50
+                            dark:hover:from-green-900/20 dark:hover:to-emerald-900/20
+                            transition-all duration-300 border-2
+                            hover:border-green-300 dark:hover:border-green-600
+                            font-medium text-black dark:text-white hover:text-black"
                 onClick={() => setActiveTab("students")}
               >
                 <Users className="h-4 w-4 text-green-600" />
@@ -331,13 +329,13 @@ export function TeacherDashboard() {
               <Button
                 variant="outline"
                 className="w-full h-12 flex items-center gap-3 justify-start
-                           m-2
-                           bg-white/10 dark:bg-white/5
-                           hover:bg-gradient-to-r hover:from-purple-50 hover:to-pink-50
-                           dark:hover:from-purple-900/20 dark:hover:to-pink-900/20
-                           transition-all duration-300 border-2
-                           hover:border-purple-300 dark:hover:border-purple-600
-                           font-medium text-black dark:text-white hover:text-black"
+                            m-2
+                            bg-white/10 dark:bg-white/5
+                            hover:bg-gradient-to-r hover:from-purple-50 hover:to-pink-50
+                            dark:hover:from-purple-900/20 dark:hover:to-pink-900/20
+                            transition-all duration-300 border-2
+                            hover:border-purple-300 dark:hover:border-purple-600
+                            font-medium text-black dark:text-white hover:text-black"
                 onClick={() => setActiveTab("tasks")}
               >
                 <Clock className="h-4 w-4 text-purple-600" />
@@ -347,13 +345,13 @@ export function TeacherDashboard() {
               <Button
                 variant="outline"
                 className="w-full h-12 flex items-center gap-3 justify-start
-                           m-2
-                           bg-white/10 dark:bg-white/5
-                           hover:bg-gradient-to-r hover:from-orange-50 hover:to-yellow-50
-                           dark:hover:from-orange-900/20 dark:hover:to-yellow-900/20
-                           transition-all duration-300 border-2
-                           hover:border-orange-300 dark:hover:border-orange-600
-                           font-medium text-black dark:text-white hover:text-black"
+                            m-2
+                            bg-white/10 dark:bg-white/5
+                            hover:bg-gradient-to-r hover:from-orange-50 hover:to-yellow-50
+                            dark:hover:from-orange-900/20 dark:hover:to-yellow-900/20
+                            transition-all duration-300 border-2
+                            hover:border-orange-300 dark:hover:border-orange-600
+                            font-medium text-black dark:text-white hover:text-black"
                 onClick={() => setActiveTab("assignments")}
               >
                 <FileText className="h-4 w-4 text-orange-600" />
@@ -363,13 +361,13 @@ export function TeacherDashboard() {
               <Button
                 variant="outline"
                 className="w-full h-12 flex items-center gap-3 justify-start
-                           m-2
-                           bg-white/10 dark:bg-white/5
-                           hover:bg-gradient-to-r hover:from-red-50 hover:to-pink-50
-                           dark:hover:from-red-900/20 dark:hover:to-pink-900/20
-                           transition-all duration-300 border-2
-                           hover:border-red-300 dark:hover:border-red-600
-                           font-medium text-black dark:text-white hover:text-black"
+                            m-2
+                            bg-white/10 dark:bg-white/5
+                            hover:bg-gradient-to-r hover:from-red-50 hover:to-pink-50
+                            dark:hover:from-red-900/20 dark:hover:to-pink-900/20
+                            transition-all duration-300 border-2
+                            hover:border-red-300 dark:hover:border-red-600
+                            font-medium text-black dark:text-white hover:text-black"
                 onClick={() => setActiveTab("leave")}
               >
                 <Heart className="h-4 w-4 text-red-600" />
@@ -379,17 +377,49 @@ export function TeacherDashboard() {
               <Button
                 variant="outline"
                 className="w-full h-12 flex items-center gap-3 justify-start
-                           m-2
-                           bg-white/10 dark:bg-white/5
-                           hover:bg-gradient-to-r hover:from-indigo-50 hover:to-blue-50
-                           dark:hover:from-indigo-900/20 dark:hover:to-blue-900/20
-                           transition-all duration-300 border-2
-                           hover:border-indigo-300 dark:hover:border-indigo-600
-                           font-medium text-black dark:text-white hover:text-black"
+                            m-2
+                            bg-white/10 dark:bg-white/5
+                            hover:bg-gradient-to-r hover:from-lime-50 hover:to-emerald-50
+                            dark:hover:from-lime-900/20 dark:hover:to-emerald-900/20
+                            transition-all duration-300 border-2
+                            hover:border-lime-300 dark:hover:border-lime-600
+                            font-medium text-black dark:text-white hover:text-black"
+                onClick={() => setActiveTab("fees")}
+              >
+                <DollarSign className="h-4 w-4 text-lime-600" />
+                <span className="text-sm font-medium">Reimbursements</span>
+              </Button>
+
+              <Button
+                variant="outline"
+                className="w-full h-12 flex items-center gap-3 justify-start
+                             m-2
+                             bg-white/10 dark:bg-white/5
+                             hover:bg-gradient-to-r hover:from-indigo-50 hover:to-blue-50
+                             dark:hover:from-indigo-900/20 dark:hover:to-blue-900/20
+                             transition-all duration-300 border-2
+                             hover:border-indigo-300 dark:hover:border-indigo-600
+                             font-medium text-black dark:text-white hover:text-black"
                 onClick={() => setActiveTab("timetable")}
               >
                 <Calendar className="h-4 w-4 text-indigo-600" />
                 <span className="text-sm font-medium">Schedule</span>
+              </Button>
+
+              <Button
+                variant="outline"
+                className="w-full h-12 flex items-center gap-3 justify-start
+                             m-2
+                             bg-white/10 dark:bg-white/5
+                             hover:bg-gradient-to-r hover:from-amber-50 hover:to-yellow-50
+                             dark:hover:from-amber-900/20 dark:hover:to-yellow-900/20
+                             transition-all duration-300 border-2
+                             hover:border-amber-300 dark:hover:border-amber-600
+                             font-medium text-black dark:text-white hover:text-black"
+                onClick={() => setActiveTab("grades")}
+              >
+                <CheckCircle className="h-4 w-4 text-amber-600" />
+                <span className="text-sm font-medium">Mark Grades</span>
               </Button>
             </div>
           </CardContent>
@@ -397,8 +427,28 @@ export function TeacherDashboard() {
       </aside>
 
       {/* Main Content Area */}
-      <main className="flex-1 space-y-6">
-        {/* Main Content Tabs */}
+      <main className="flex-1 space-y-6 overflow-y-auto p-4 lg:p-6">
+        {/* Dashboard Header with Refresh */}
+        <div className="flex justify-between items-center mb-6">
+          <div>
+            <h1 className="text-3xl font-bold">Teacher Dashboard</h1>
+            <p className="text-muted-foreground">Manage your classes, students, and teaching activities</p>
+          </div>
+          <div className="flex items-center gap-4">
+            <div className="text-sm text-muted-foreground">
+              Last updated: {new Date().toLocaleTimeString()}
+            </div>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => window.location.reload()}
+              className="flex items-center gap-2"
+            >
+              <Loader2 className="h-4 w-4" />
+              Refresh Data
+            </Button>
+          </div>
+        </div>
         <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-6 animate-slide-up" style={{ animationDelay: '0.6s' }}>
           <TabsContent value="dashboard" className="space-y-4">
             {/* Stats Overview - Only visible in this tab */}
@@ -529,25 +579,93 @@ export function TeacherDashboard() {
           </TabsContent>
 
           <TabsContent value="classes" className="space-y-4">
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div className="flex justify-between items-center mb-6">
+              <div>
+                <h2 className="text-2xl font-bold">My Classes</h2>
+                <p className="text-muted-foreground">Manage and view details of your assigned classes</p>
+              </div>
+              <Button className="bg-gradient-to-r from-blue-500 to-purple-600 hover:from-blue-600 hover:to-purple-700">
+                <Plus className="h-4 w-4 mr-2" />
+                Add New Class
+              </Button>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
               {classes.map((classItem) => (
-                <Card key={classItem.id}>
-                  <CardHeader>
-                    <CardTitle className="text-lg">{classItem.name}</CardTitle>
+                <Card key={classItem.id} className="hover:shadow-lg transition-all duration-300 border-0 shadow-md">
+                  <CardHeader className="pb-3">
+                    <div className="flex items-center justify-between">
+                      <CardTitle className="text-xl font-bold text-blue-700 dark:text-blue-300">
+                        {classItem.name.replace('Class ', 'Class ')}
+                      </CardTitle>
+                      <div className="p-2 bg-blue-100 dark:bg-blue-900 rounded-full">
+                        <BookOpen className="h-5 w-5 text-blue-600" />
+                      </div>
+                    </div>
+                    <CardDescription className="text-sm">
+                      Grade {classItem.name.replace('Class ', '')}
+                    </CardDescription>
                   </CardHeader>
-                  <CardContent>
-                    <Button size="sm" variant="outline" className="w-full px-4 py-2 rounded-lg
-    text-black dark:text-white
-    hover:text-black dark:hover:text-white 
-    hover:bg-blue-500 dark:hover:bg-blue-600
-    border border-blue-300 dark:border-blue-600 mb-4 flex items-center justify-center"
-     onClick={() => handleViewClassDetails(classItem.id)}>
-                        <FileText className="h-4 w-4 mr-2" /> View Class Details
-                      </Button>My Classes
+                  <CardContent className="space-y-4">
+                    <div className="grid grid-cols-2 gap-4">
+                      <div className="text-center p-3 bg-green-50 dark:bg-green-900/20 rounded-lg">
+                        <div className="text-2xl font-bold text-green-600 dark:text-green-400">
+                          {students.filter(s => s.school_class === classItem.name.replace('Class ', '')).length}
+                        </div>
+                        <div className="text-xs text-muted-foreground">Students</div>
+                      </div>
+                      <div className="text-center p-3 bg-orange-50 dark:bg-orange-900/20 rounded-lg">
+                        <div className="text-2xl font-bold text-orange-600 dark:text-orange-400">
+                          {todayTasks.filter(t => t.status === 'pending').length}
+                        </div>
+                        <div className="text-xs text-muted-foreground">Pending Tasks</div>
+                      </div>
+                    </div>
+
+                    <div className="space-y-2">
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        className="w-full px-4 py-2 rounded-lg text-black dark:text-white hover:text-black dark:hover:text-white hover:bg-blue-500 dark:hover:bg-blue-600 border border-blue-300 dark:border-blue-600"
+                        onClick={() => handleViewClassDetails(classItem.id)}
+                      >
+                        <Eye className="h-4 w-4 mr-2" /> View Class Details
+                      </Button>
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        className="w-full px-4 py-2 rounded-lg text-black dark:text-white hover:text-black dark:hover:text-white hover:bg-green-500 dark:hover:bg-green-600 border border-green-300 dark:border-green-600"
+                        onClick={() => setActiveTab('students')}
+                      >
+                        <Users className="h-4 w-4 mr-2" /> Manage Students
+                      </Button>
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        className="w-full px-4 py-2 rounded-lg text-black dark:text-white hover:text-black dark:hover:text-white hover:bg-purple-500 dark:hover:bg-purple-600 border border-purple-300 dark:border-purple-600"
+                        onClick={() => setActiveTab('assignments')}
+                      >
+                        <FileText className="h-4 w-4 mr-2" /> View Assignments
+                      </Button>
+                    </div>
                   </CardContent>
                 </Card>
               ))}
             </div>
+
+            {classes.length === 0 && (
+              <Card className="border-dashed border-2">
+                <CardContent className="pt-6">
+                  <div className="text-center py-8">
+                    <BookOpen className="h-12 w-12 text-muted-foreground mx-auto mb-4" />
+                    <h3 className="text-lg font-semibold mb-2">No Classes Assigned</h3>
+                    <p className="text-muted-foreground mb-4">
+                      You haven't been assigned any classes yet. Contact your administrator to get class assignments.
+                    </p>
+                  </div>
+                </CardContent>
+              </Card>
+            )}
           </TabsContent>
 
           <TabsContent value="students" className="space-y-4">
@@ -587,6 +705,17 @@ export function TeacherDashboard() {
           </TabsContent>
 
           <TabsContent value="tasks" className="space-y-4">
+            <div className="flex justify-between items-center mb-6">
+              <div>
+                <h2 className="text-2xl font-bold">Task Management</h2>
+                <p className="text-muted-foreground">Manage your teaching tasks and track progress</p>
+              </div>
+              <Button className="bg-gradient-to-r from-purple-500 to-pink-600 hover:from-purple-600 hover:to-pink-700">
+                <Plus className="h-4 w-4 mr-2" />
+                Add New Task
+              </Button>
+            </div>
+
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
               <Card>
                 <CardHeader>
@@ -955,8 +1084,362 @@ export function TeacherDashboard() {
             <LeaveManagement userRole="teacher" />
           </TabsContent>
 
+          <TabsContent value="fees" className="space-y-6">
+            <div className="flex justify-between items-center">
+              <div>
+                <h2 className="text-2xl font-bold">Reimbursements</h2>
+                <p className="text-muted-foreground">Request and track reimbursement approvals</p>
+              </div>
+              <Button className="bg-gradient-to-r from-lime-500 to-green-600 hover:from-lime-600 hover:to-green-700">
+                <Plus className="h-4 w-4 mr-2" />
+                Request Reimbursement
+              </Button>
+            </div>
+
+            {/* Reimbursement Statistics */}
+            <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
+              <Card className="border-l-4 border-l-blue-500">
+                <CardContent className="pt-4">
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <p className="text-sm font-medium text-muted-foreground">Total Requested</p>
+                      <p className="text-2xl font-bold text-blue-600">₹12,500</p>
+                    </div>
+                    <DollarSign className="h-8 w-8 text-blue-500" />
+                  </div>
+                </CardContent>
+              </Card>
+
+              <Card className="border-l-4 border-l-orange-500">
+                <CardContent className="pt-4">
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <p className="text-sm font-medium text-muted-foreground">Pending Approval</p>
+                      <p className="text-2xl font-bold text-orange-600">₹3,200</p>
+                    </div>
+                    <Clock className="h-8 w-8 text-orange-500" />
+                  </div>
+                </CardContent>
+              </Card>
+
+              <Card className="border-l-4 border-l-green-500">
+                <CardContent className="pt-4">
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <p className="text-sm font-medium text-muted-foreground">Approved</p>
+                      <p className="text-2xl font-bold text-green-600">₹8,300</p>
+                    </div>
+                    <CheckCircle className="h-8 w-8 text-green-500" />
+                  </div>
+                </CardContent>
+              </Card>
+
+              <Card className="border-l-4 border-l-purple-500">
+                <CardContent className="pt-4">
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <p className="text-sm font-medium text-muted-foreground">Paid</p>
+                      <p className="text-2xl font-bold text-purple-600">₹6,800</p>
+                    </div>
+                    <Send className="h-8 w-8 text-purple-500" />
+                  </div>
+                </CardContent>
+              </Card>
+            </div>
+
+            {/* Reimbursement Requests */}
+            <Card>
+              <CardHeader>
+                <CardTitle>My Reimbursement Requests</CardTitle>
+                <CardDescription>Track the status of your reimbursement requests</CardDescription>
+              </CardHeader>
+              <CardContent>
+                <div className="space-y-4">
+                  {/* Sample reimbursement items */}
+                  <div className="flex items-center justify-between p-4 border rounded-lg hover:bg-muted/50 transition-colors">
+                    <div className="flex items-center gap-4">
+                      <div className="p-3 bg-blue-100 dark:bg-blue-900 rounded-full">
+                        <DollarSign className="h-5 w-5 text-blue-600" />
+                      </div>
+                      <div>
+                        <p className="font-medium">Travel Expenses - Educational Conference</p>
+                        <p className="text-sm text-muted-foreground">Delhi Conference • ₹2,500</p>
+                        <div className="flex items-center gap-2 mt-1">
+                          <Badge variant="secondary" className="text-xs bg-green-100 text-green-800">Approved</Badge>
+                          <Badge variant="outline" className="text-xs">Submitted 3 days ago</Badge>
+                        </div>
+                      </div>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <Button variant="outline" size="sm" className="px-4 py-2 rounded-lg text-black dark:text-white hover:text-black dark:hover:text-white hover:bg-blue-500 dark:hover:bg-blue-600">
+                        <Eye className="h-4 w-4 mr-1" />
+                        View Details
+                      </Button>
+                      <Badge className="bg-green-100 text-green-800">Paid</Badge>
+                    </div>
+                  </div>
+
+                  <div className="flex items-center justify-between p-4 border rounded-lg hover:bg-muted/50 transition-colors">
+                    <div className="flex items-center gap-4">
+                      <div className="p-3 bg-orange-100 dark:bg-orange-900 rounded-full">
+                        <BookOpen className="h-5 w-5 text-orange-600" />
+                      </div>
+                      <div>
+                        <p className="font-medium">Teaching Materials Purchase</p>
+                        <p className="text-sm text-muted-foreground">Stationery and Books • ₹1,200</p>
+                        <div className="flex items-center gap-2 mt-1">
+                          <Badge variant="secondary" className="text-xs bg-orange-100 text-orange-800">Pending</Badge>
+                          <Badge variant="outline" className="text-xs">Submitted 1 day ago</Badge>
+                        </div>
+                      </div>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <Button variant="outline" size="sm" className="px-4 py-2 rounded-lg text-black dark:text-white hover:text-black dark:hover:text-white hover:bg-blue-500 dark:hover:bg-blue-600">
+                        <Eye className="h-4 w-4 mr-1" />
+                        View Details
+                      </Button>
+                      <Badge className="bg-orange-100 text-orange-800">In Review</Badge>
+                    </div>
+                  </div>
+
+                  <div className="flex items-center justify-between p-4 border rounded-lg hover:bg-muted/50 transition-colors">
+                    <div className="flex items-center gap-4">
+                      <div className="p-3 bg-purple-100 dark:bg-purple-900 rounded-full">
+                        <Calendar className="h-5 w-5 text-purple-600" />
+                      </div>
+                      <div>
+                        <p className="font-medium">Professional Development Course</p>
+                        <p className="text-sm text-muted-foreground">Online Certification • ₹3,500</p>
+                        <div className="flex items-center gap-2 mt-1">
+                          <Badge variant="secondary" className="text-xs bg-green-100 text-green-800">Approved</Badge>
+                          <Badge variant="outline" className="text-xs">Submitted 5 days ago</Badge>
+                        </div>
+                      </div>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <Button variant="outline" size="sm" className="px-4 py-2 rounded-lg text-black dark:text-white hover:text-black dark:hover:text-white hover:bg-blue-500 dark:hover:bg-blue-600">
+                        <Eye className="h-4 w-4 mr-1" />
+                        View Details
+                      </Button>
+                      <Badge className="bg-blue-100 text-blue-800">Processing</Badge>
+                    </div>
+                  </div>
+                </div>
+              </CardContent>
+            </Card>
+
+            {/* Reimbursement Types */}
+            <Card>
+              <CardHeader>
+                <CardTitle>Available Reimbursement Types</CardTitle>
+                <CardDescription>Types of expenses you can claim reimbursement for</CardDescription>
+              </CardHeader>
+              <CardContent>
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  <div className="p-4 border rounded-lg">
+                    <div className="flex items-center gap-3 mb-2">
+                      <div className="p-2 bg-blue-100 dark:bg-blue-900 rounded-lg">
+                        <DollarSign className="h-4 w-4 text-blue-600" />
+                      </div>
+                      <h4 className="font-semibold">Travel Expenses</h4>
+                    </div>
+                    <p className="text-sm text-muted-foreground mb-2">Expenses for travel related to school activities</p>
+                    <Badge variant="outline">Max: ₹5,000</Badge>
+                  </div>
+
+                  <div className="p-4 border rounded-lg">
+                    <div className="flex items-center gap-3 mb-2">
+                      <div className="p-2 bg-green-100 dark:bg-green-900 rounded-lg">
+                        <BookOpen className="h-4 w-4 text-green-600" />
+                      </div>
+                      <h4 className="font-semibold">Stationery</h4>
+                    </div>
+                    <p className="text-sm text-muted-foreground mb-2">Teaching materials and stationery purchases</p>
+                    <Badge variant="outline">Max: ₹2,000</Badge>
+                  </div>
+
+                  <div className="p-4 border rounded-lg">
+                    <div className="flex items-center gap-3 mb-2">
+                      <div className="p-2 bg-purple-100 dark:bg-purple-900 rounded-lg">
+                        <Calendar className="h-4 w-4 text-purple-600" />
+                      </div>
+                      <h4 className="font-semibold">Professional Development</h4>
+                    </div>
+                    <p className="text-sm text-muted-foreground mb-2">Courses, workshops, and certifications</p>
+                    <Badge variant="outline">Max: ₹10,000</Badge>
+                  </div>
+
+                  <div className="p-4 border rounded-lg">
+                    <div className="flex items-center gap-3 mb-2">
+                      <div className="p-2 bg-red-100 dark:bg-red-900 rounded-lg">
+                        <Heart className="h-4 w-4 text-red-600" />
+                      </div>
+                      <h4 className="font-semibold">Medical Expenses</h4>
+                    </div>
+                    <p className="text-sm text-muted-foreground mb-2">Medical checkups and health-related costs</p>
+                    <Badge variant="outline">Max: ₹15,000</Badge>
+                  </div>
+                </div>
+              </CardContent>
+            </Card>
+          </TabsContent>
+
           <TabsContent value="timetable">
             <TimetableManagement userRole="teacher" />
+          </TabsContent>
+
+          <TabsContent value="grades" className="space-y-6">
+            <div className="flex justify-between items-center">
+              <div>
+                <h2 className="text-2xl font-bold">Grade Management</h2>
+                <p className="text-muted-foreground">Review and grade student assignments and submissions</p>
+              </div>
+              <Button className="bg-gradient-to-r from-amber-500 to-orange-600 hover:from-amber-600 hover:to-orange-700">
+                <CheckCircle className="h-4 w-4 mr-2" />
+                Quick Grade All
+              </Button>
+            </div>
+
+            {/* Grade Statistics */}
+            <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
+              <Card className="border-l-4 border-l-blue-500">
+                <CardContent className="pt-4">
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <p className="text-sm font-medium text-muted-foreground">Pending Grades</p>
+                      <p className="text-2xl font-bold text-blue-600">24</p>
+                    </div>
+                    <Clock className="h-8 w-8 text-blue-500" />
+                  </div>
+                </CardContent>
+              </Card>
+
+              <Card className="border-l-4 border-l-green-500">
+                <CardContent className="pt-4">
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <p className="text-sm font-medium text-muted-foreground">Graded Today</p>
+                      <p className="text-2xl font-bold text-green-600">8</p>
+                    </div>
+                    <CheckCircle className="h-8 w-8 text-green-500" />
+                  </div>
+                </CardContent>
+              </Card>
+
+              <Card className="border-l-4 border-l-orange-500">
+                <CardContent className="pt-4">
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <p className="text-sm font-medium text-muted-foreground">Average Grade</p>
+                      <p className="text-2xl font-bold text-orange-600">85%</p>
+                    </div>
+                    <BarChart3 className="h-8 w-8 text-orange-500" />
+                  </div>
+                </CardContent>
+              </Card>
+
+              <Card className="border-l-4 border-l-purple-500">
+                <CardContent className="pt-4">
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <p className="text-sm font-medium text-muted-foreground">Late Submissions</p>
+                      <p className="text-2xl font-bold text-purple-600">3</p>
+                    </div>
+                    <AlertCircle className="h-8 w-8 text-purple-500" />
+                  </div>
+                </CardContent>
+              </Card>
+            </div>
+
+            {/* Recent Submissions to Grade */}
+            <Card>
+              <CardHeader>
+                <CardTitle>Recent Submissions</CardTitle>
+                <CardDescription>Latest assignment submissions awaiting your grading</CardDescription>
+              </CardHeader>
+              <CardContent>
+                <div className="space-y-4">
+                  {/* Sample submission items */}
+                  <div className="flex items-center justify-between p-4 border rounded-lg hover:bg-muted/50 transition-colors">
+                    <div className="flex items-center gap-4">
+                      <Avatar className="h-10 w-10">
+                        <AvatarFallback>JD</AvatarFallback>
+                      </Avatar>
+                      <div>
+                        <p className="font-medium">John Doe</p>
+                        <p className="text-sm text-muted-foreground">Mathematics Chapter 5 - Algebra</p>
+                        <div className="flex items-center gap-2 mt-1">
+                          <Badge variant="outline" className="text-xs">Submitted 2h ago</Badge>
+                          <Badge variant="secondary" className="text-xs bg-orange-100 text-orange-800">Pending</Badge>
+                        </div>
+                      </div>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <Button variant="outline" size="sm" className="px-4 py-2 rounded-lg text-black dark:text-white hover:text-black dark:hover:text-white hover:bg-blue-500 dark:hover:bg-blue-600">
+                        <Download className="h-4 w-4 mr-1" />
+                        Download
+                      </Button>
+                      <Button size="sm" className="bg-gradient-to-r from-amber-500 to-orange-600 hover:from-amber-600 hover:to-orange-700">
+                        <CheckCircle className="h-4 w-4 mr-1" />
+                        Grade
+                      </Button>
+                    </div>
+                  </div>
+
+                  <div className="flex items-center justify-between p-4 border rounded-lg hover:bg-muted/50 transition-colors">
+                    <div className="flex items-center gap-4">
+                      <Avatar className="h-10 w-10">
+                        <AvatarFallback>SM</AvatarFallback>
+                      </Avatar>
+                      <div>
+                        <p className="font-medium">Sarah Miller</p>
+                        <p className="text-sm text-muted-foreground">Science Lab Report - Chemical Reactions</p>
+                        <div className="flex items-center gap-2 mt-1">
+                          <Badge variant="outline" className="text-xs">Submitted 4h ago</Badge>
+                          <Badge variant="secondary" className="text-xs bg-red-100 text-red-800">Late</Badge>
+                        </div>
+                      </div>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <Button variant="outline" size="sm" className="px-4 py-2 rounded-lg text-black dark:text-white hover:text-black dark:hover:text-white hover:bg-blue-500 dark:hover:bg-blue-600">
+                        <Download className="h-4 w-4 mr-1" />
+                        Download
+                      </Button>
+                      <Button size="sm" className="bg-gradient-to-r from-amber-500 to-orange-600 hover:from-amber-600 hover:to-orange-700">
+                        <CheckCircle className="h-4 w-4 mr-1" />
+                        Grade
+                      </Button>
+                    </div>
+                  </div>
+
+                  <div className="flex items-center justify-between p-4 border rounded-lg hover:bg-muted/50 transition-colors">
+                    <div className="flex items-center gap-4">
+                      <Avatar className="h-10 w-10">
+                        <AvatarFallback>RJ</AvatarFallback>
+                      </Avatar>
+                      <div>
+                        <p className="font-medium">Robert Johnson</p>
+                        <p className="text-sm text-muted-foreground">English Literature Essay</p>
+                        <div className="flex items-center gap-2 mt-1">
+                          <Badge variant="outline" className="text-xs">Submitted 6h ago</Badge>
+                          <Badge variant="secondary" className="text-xs bg-orange-100 text-orange-800">Pending</Badge>
+                        </div>
+                      </div>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <Button variant="outline" size="sm" className="px-4 py-2 rounded-lg text-black dark:text-white hover:text-black dark:hover:text-white hover:bg-blue-500 dark:hover:bg-blue-600">
+                        <Download className="h-4 w-4 mr-1" />
+                        Download
+                      </Button>
+                      <Button size="sm" className="bg-gradient-to-r from-amber-500 to-orange-600 hover:from-amber-600 hover:to-orange-700">
+                        <CheckCircle className="h-4 w-4 mr-1" />
+                        Grade
+                      </Button>
+                    </div>
+                  </div>
+                </div>
+              </CardContent>
+            </Card>
           </TabsContent>
         </Tabs>
       </main>

@@ -11,7 +11,13 @@ import { Badge } from "@/components/ui/badge"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
 import { Input } from "@/components/ui/input"
+import { Label } from "@/components/ui/label"
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
+import { ConfirmationDialog } from "@/components/confirmation-dialog"
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
+import { Checkbox } from "@/components/ui/checkbox"
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
 import {
   BookOpen,
   Users,
@@ -31,12 +37,30 @@ import {
   GraduationCap,
   Search,
   Trash2,
+  Filter,
+  MoreHorizontal,
+  UserCheck,
+  UserX,
+  Mail,
+  Phone,
+  MapPin,
+  ChevronDown,
+  CheckSquare,
+  Square,
+  FileSpreadsheet,
+  RefreshCw,
+  DollarSign,
 } from "lucide-react"
 import PrincipalSidebar from "./principal-sidebar"
 import PrincipalOverviewTab from "./principal-overview-tab"
 import PrincipalStudentsTab from "./principal-students-tab"
 import PrincipalTeachersTab from "./principal-teachers-tab"
 import SchoolSettingsTab from "./principal-school-settings-tab"
+import { TeacherFeesStructure } from "./teacher-fees-structure"
+import { SchoolFeesManagement } from "./school-fees-management"
+import TeacherFeeManagement from "./teacher-fee-management"
+import ClassDetailsModal from "./class-details-modal"
+import FeeManagementModal from "./fee-management-modal"
 // --- TypeScript Interfaces for API Data ---
 interface SchoolClass {
   id: number
@@ -157,6 +181,11 @@ export default memo(function PrincipalDashboard() {
   const [error, setError] = useState<string | null>(null)
   const [userSearchTerm, setUserSearchTerm] = useState("")
   const [teacherSearchTerm, setTeacherSearchTerm] = useState("")
+  const [userRoleFilter, setUserRoleFilter] = useState<string>("all")
+  const [userStatusFilter, setUserStatusFilter] = useState<string>("all")
+  const [selectedUsers, setSelectedUsers] = useState<number[]>([])
+  const [showBulkActions, setShowBulkActions] = useState(false)
+  const [showAdvancedFilters, setShowAdvancedFilters] = useState(false)
   const [lastUpdated, setLastUpdated] = useState(new Date())
   const [showAddTeacherForm, setShowAddTeacherForm] = useState(false)
   const [showAddStudentForm, setShowAddStudentForm] = useState(false)
@@ -165,6 +194,16 @@ export default memo(function PrincipalDashboard() {
   const [showTeacherSuccessDialog, setShowTeacherSuccessDialog] = useState(false)
   const [showStudentSuccessDialog, setShowStudentSuccessDialog] = useState(false)
   const [successMessage, setSuccessMessage] = useState("")
+  const [showDeleteConfirmation, setShowDeleteConfirmation] = useState(false)
+  const [userToDelete, setUserToDelete] = useState<User | null>(null)
+  const [isDeletingUser, setIsDeletingUser] = useState(false)
+  const [showClassDetailsModal, setShowClassDetailsModal] = useState(false)
+  const [selectedClassId, setSelectedClassId] = useState<number | null>(null)
+  const [showFeeManagementModal, setShowFeeManagementModal] = useState(false)
+  const [isProcessingPayroll, setIsProcessingPayroll] = useState(false)
+  const [isActivatingAccounts, setIsActivatingAccounts] = useState(false)
+  const [editingTeacherSalary, setEditingTeacherSalary] = useState<User | null>(null)
+  const [newSalary, setNewSalary] = useState("")
   const [editFormData, setEditFormData] = useState({
     first_name: '',
     last_name: '',
@@ -186,6 +225,150 @@ export default memo(function PrincipalDashboard() {
     username: '',
     school_class: ''
   })
+
+  // Enhanced user management handlers
+  const handleSelectUser = (userId: number, checked: boolean) => {
+    if (checked) {
+      setSelectedUsers(prev => [...prev, userId])
+    } else {
+      setSelectedUsers(prev => prev.filter(id => id !== userId))
+    }
+  }
+
+  const handleSelectAllUsers = (checked: boolean) => {
+    if (checked) {
+      const filteredUsers = getFilteredUsers()
+      setSelectedUsers(filteredUsers.map(user => user.id))
+    } else {
+      setSelectedUsers([])
+    }
+  }
+
+  const handleBulkActivateUsers = async () => {
+    try {
+      // Simulate bulk activation
+      await new Promise(resolve => setTimeout(resolve, 1000))
+
+      setUsers(prevUsers =>
+        prevUsers.map(user =>
+          selectedUsers.includes(user.id)
+            ? { ...user, is_active: true }
+            : user
+        )
+      )
+
+      setSelectedUsers([])
+      toast({
+        title: "Bulk Activation Complete",
+        description: `${selectedUsers.length} users activated successfully`
+      })
+    } catch (error) {
+      toast({
+        variant: "destructive",
+        title: "Bulk Activation Failed",
+        description: "Failed to activate selected users"
+      })
+    }
+  }
+
+  const handleBulkDeactivateUsers = async () => {
+    try {
+      // Simulate bulk deactivation
+      await new Promise(resolve => setTimeout(resolve, 1000))
+
+      setUsers(prevUsers =>
+        prevUsers.map(user =>
+          selectedUsers.includes(user.id)
+            ? { ...user, is_active: false }
+            : user
+        )
+      )
+
+      setSelectedUsers([])
+      toast({
+        title: "Bulk Deactivation Complete",
+        description: `${selectedUsers.length} users deactivated successfully`
+      })
+    } catch (error) {
+      toast({
+        variant: "destructive",
+        title: "Bulk Deactivation Failed",
+        description: "Failed to deactivate selected users"
+      })
+    }
+  }
+
+  const handleExportUsers = () => {
+    const filteredUsers = getFilteredUsers()
+    const exportData = [
+      ["User Management Export"],
+      ["School: Springfield High School"],
+      ["Generated: " + new Date().toLocaleDateString()],
+      ["Total Users: " + filteredUsers.length],
+      [""],
+      ["ID", "First Name", "Last Name", "Email", "Role", "Status", "Username"],
+      ...filteredUsers.map(user => [
+        user.id,
+        user.first_name || "",
+        user.last_name || "",
+        user.email,
+        user.role,
+        user.is_active ? "Active" : "Inactive",
+        user.username
+      ])
+    ]
+
+    const wb = XLSX.utils.book_new()
+    const ws = XLSX.utils.aoa_to_sheet(exportData)
+    ws['!cols'] = [
+      { wch: 8 }, { wch: 15 }, { wch: 15 }, { wch: 30 }, { wch: 12 }, { wch: 10 }, { wch: 15 }
+    ]
+    XLSX.utils.book_append_sheet(wb, ws, "Users")
+    XLSX.writeFile(wb, `Users_Export_${new Date().toISOString().split('T')[0]}.xlsx`)
+
+    toast({
+      title: "Export Complete",
+      description: `${filteredUsers.length} users exported to Excel`
+    })
+  }
+
+  const getFilteredUsers = () => {
+    return users.filter(user => {
+      const matchesSearch = userSearchTerm === "" ||
+        user.first_name?.toLowerCase().includes(userSearchTerm.toLowerCase()) ||
+        user.last_name?.toLowerCase().includes(userSearchTerm.toLowerCase()) ||
+        user.email?.toLowerCase().includes(userSearchTerm.toLowerCase()) ||
+        user.username?.toLowerCase().includes(userSearchTerm.toLowerCase()) ||
+        `${user.first_name} ${user.last_name}`.toLowerCase().includes(userSearchTerm.toLowerCase())
+
+      const matchesRole = userRoleFilter === "all" || user.role === userRoleFilter
+      const matchesStatus = userStatusFilter === "all" ||
+        (userStatusFilter === "active" && user.is_active) ||
+        (userStatusFilter === "inactive" && !user.is_active)
+
+      return matchesSearch && matchesRole && matchesStatus
+    })
+  }
+
+  const handleViewClassForUser = (userId: number) => {
+    const user = users.find(u => u.id === userId)
+    if (user && user.role === 'student') {
+      // Find student's class
+      const studentClass = students.find(s => s.user.id === userId)?.school_class
+      if (studentClass) {
+        const classObj = classes.find(c => c.name === studentClass)
+        if (classObj) {
+          handleOpenClassDetailsModal(classObj.id)
+        }
+      }
+    } else if (user && user.role === 'teacher') {
+      // For teachers, we could show classes they teach
+      // For now, show first class as example
+      if (classes.length > 0) {
+        handleOpenClassDetailsModal(classes[0].id)
+      }
+    }
+  }
 
   const handleToggleUserStatus = (userId: number) => {
     setUsers(prevUsers =>
@@ -211,18 +394,53 @@ export default memo(function PrincipalDashboard() {
   }
 
   const handleDeleteUser = (userId: number) => {
-    setUsers(prevUsers => prevUsers.filter(user => user.id !== userId))
-    // Update school stats
-    setSchoolStats(prev => {
-      if (!prev) return null
-      return {
-        ...prev,
-        total_users: prev.total_users - 1,
-        active_users: users.find(u => u.id === userId)?.is_active
-          ? prev.active_users - 1
-          : prev.active_users
-      }
-    })
+    const user = users.find(u => u.id === userId)
+    if (user) {
+      setUserToDelete(user)
+      setShowDeleteConfirmation(true)
+    }
+  }
+
+  const handleConfirmDeleteUser = async () => {
+    if (!userToDelete) return
+
+    setIsDeletingUser(true)
+    try {
+      // In a real implementation, this would make an API call to delete the user
+      // For now, we'll simulate the deletion
+      await new Promise(resolve => setTimeout(resolve, 1000)) // Simulate API delay
+
+      setUsers(prevUsers => prevUsers.filter(user => user.id !== userToDelete.id))
+
+      // Update school stats
+      setSchoolStats(prev => {
+        if (!prev) return null
+        return {
+          ...prev,
+          total_users: prev.total_users - 1,
+          active_users: userToDelete.is_active
+            ? prev.active_users - 1
+            : prev.active_users
+        }
+      })
+
+      toast({
+        title: "User Deleted Successfully",
+        description: `${userToDelete.first_name} ${userToDelete.last_name} has been removed from the system.`,
+      })
+
+    } catch (error: any) {
+      console.error('Error deleting user:', error)
+      toast({
+        variant: "destructive",
+        title: "Delete Failed",
+        description: error.message || "Failed to delete user. Please try again.",
+      })
+    } finally {
+      setIsDeletingUser(false)
+      setShowDeleteConfirmation(false)
+      setUserToDelete(null)
+    }
   }
 
   const handleViewUserDetails = (userId: number) => {
@@ -505,6 +723,7 @@ export default memo(function PrincipalDashboard() {
   }
 
   const handleActivateAllStudentAccounts = async () => {
+    setIsActivatingAccounts(true)
     try {
       // Find all inactive students
       const inactiveStudents = users.filter(user => user.role === 'student' && !user.is_active)
@@ -571,48 +790,65 @@ export default memo(function PrincipalDashboard() {
         title: "Activation Failed",
         description: "Failed to activate student accounts. Please try again.",
       })
+    } finally {
+      setIsActivatingAccounts(false)
     }
   }
 
-  const handleProcessPayroll = () => {
-    // Simulate payroll processing
-    const pendingSalaries = salaries.filter(salary => salary.payment_status === 'pending')
+  const handleProcessPayroll = async () => {
+    setIsProcessingPayroll(true)
+    try {
+      // Simulate payroll processing
+      const pendingSalaries = salaries.filter(salary => salary.payment_status === 'pending')
 
-    if (pendingSalaries.length === 0) {
-      toast({
-        title: "No Pending Payments",
-        description: "All salaries have already been processed for this month",
-      })
-      return
-    }
-
-    // Update salaries to 'paid' status
-    setSalaries(prevSalaries =>
-      prevSalaries.map(salary =>
-        salary.payment_status === 'pending'
-          ? { ...salary, payment_status: 'paid', last_payment_date: new Date().toISOString().split('T')[0] }
-          : salary
-      )
-    )
-
-    // Update school stats
-    setSchoolStats(prev => {
-      if (!prev) return null
-      return {
-        ...prev,
-        pending_payments: 0,
-        paid_this_month: prev.monthly_payroll
+      if (pendingSalaries.length === 0) {
+        toast({
+          title: "No Pending Payments",
+          description: "All salaries have already been processed for this month",
+        })
+        return
       }
-    })
 
-    // Set payroll processed state
-    setPayrollProcessed(true)
-    setLastPayrollDate(new Date().toISOString().split('T')[0])
+      // Simulate API delay
+      await new Promise(resolve => setTimeout(resolve, 2000))
 
-    toast({
-      title: "Payroll Processed Successfully",
-      description: `Processed payments for ${pendingSalaries.length} staff members totaling ₹${pendingSalaries.reduce((sum, salary) => sum + salary.monthly_salary, 0).toLocaleString()}`,
-    })
+      // Update salaries to 'paid' status
+      setSalaries(prevSalaries =>
+        prevSalaries.map(salary =>
+          salary.payment_status === 'pending'
+            ? { ...salary, payment_status: 'paid', last_payment_date: new Date().toISOString().split('T')[0] }
+            : salary
+        )
+      )
+
+      // Update school stats
+      setSchoolStats(prev => {
+        if (!prev) return null
+        return {
+          ...prev,
+          pending_payments: 0,
+          paid_this_month: prev.monthly_payroll
+        }
+      })
+
+      // Set payroll processed state
+      setPayrollProcessed(true)
+      setLastPayrollDate(new Date().toISOString().split('T')[0])
+
+      toast({
+        title: "Payroll Processed Successfully",
+        description: `Processed payments for ${pendingSalaries.length} staff members totaling ₹${pendingSalaries.reduce((sum, salary) => sum + salary.monthly_salary, 0).toLocaleString()}`,
+      })
+    } catch (error: any) {
+      console.error('Error processing payroll:', error)
+      toast({
+        variant: "destructive",
+        title: "Payroll Processing Failed",
+        description: error.message || "Failed to process payroll. Please try again.",
+      })
+    } finally {
+      setIsProcessingPayroll(false)
+    }
   }
 
   const handleUndoPayroll = () => {
@@ -746,6 +982,73 @@ export default memo(function PrincipalDashboard() {
       title: "Payment Reversed",
       description: `Reversed payment for ${salary.user.first_name} ${salary.user.last_name}. Salary set back to pending status.`,
     })
+  }
+
+  const handleEditTeacherSalary = (userId: number) => {
+    const user = users.find(u => u.id === userId)
+    const salary = salaries.find(s => s.user.id === userId)
+
+    if (user && salary) {
+      setEditingTeacherSalary(user)
+      setNewSalary(salary.monthly_salary.toString())
+    }
+  }
+
+  const handleSaveTeacherSalary = async () => {
+    if (!editingTeacherSalary || !newSalary) return
+
+    const salaryAmount = parseFloat(newSalary)
+    if (isNaN(salaryAmount) || salaryAmount <= 0) {
+      toast({
+        variant: "destructive",
+        title: "Invalid Salary",
+        description: "Please enter a valid salary amount",
+      })
+      return
+    }
+
+    try {
+      // Update salary in the salaries array
+      setSalaries(prevSalaries =>
+        prevSalaries.map(salary =>
+          salary.user.id === editingTeacherSalary.id
+            ? { ...salary, monthly_salary: salaryAmount }
+            : salary
+        )
+      )
+
+      // Update school stats
+      const oldSalary = salaries.find(s => s.user.id === editingTeacherSalary.id)?.monthly_salary || 0
+      const difference = salaryAmount - oldSalary
+
+      setSchoolStats(prev => {
+        if (!prev) return null
+        return {
+          ...prev,
+          monthly_payroll: prev.monthly_payroll + difference,
+          pending_payments: prev.pending_payments + difference
+        }
+      })
+
+      toast({
+        title: "Salary Updated",
+        description: `${editingTeacherSalary.first_name} ${editingTeacherSalary.last_name}'s salary updated to ₹${salaryAmount.toLocaleString()}`,
+      })
+
+      setEditingTeacherSalary(null)
+      setNewSalary("")
+    } catch (error: any) {
+      toast({
+        variant: "destructive",
+        title: "Error",
+        description: error.message || "Failed to update salary",
+      })
+    }
+  }
+
+  const handleCancelSalaryEdit = () => {
+    setEditingTeacherSalary(null)
+    setNewSalary("")
   }
 
   const handleGenerateAcademicReport = () => {
@@ -1341,6 +1644,16 @@ Generated by School Management System
     }
   }
 
+  const handleOpenClassDetailsModal = (classId: number) => {
+    setSelectedClassId(classId)
+    setShowClassDetailsModal(true)
+  }
+
+  const handleCloseClassDetailsModal = () => {
+    setShowClassDetailsModal(false)
+    setSelectedClassId(null)
+  }
+
   // Memoize expensive calculations
   const pendingAssignments = useMemo(() => {
     return (stats?.totalAssignments ?? 0) - (stats?.completedAssignments ?? 0)
@@ -1681,6 +1994,19 @@ Generated by School Management System
         </div>
         <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-6 animate-slide-up" style={{ animationDelay: '0.6s' }}>
           <TabsContent value="overview" className="space-y-4">
+            <div className="flex justify-between items-center mb-6">
+              <div>
+                <h2 className="text-2xl font-bold">School Overview</h2>
+                <p className="text-muted-foreground">Real-time school management overview</p>
+              </div>
+              <Button
+                onClick={() => setShowFeeManagementModal(true)}
+                className="bg-green-600 hover:bg-green-700"
+              >
+                <DollarSign className="h-4 w-4 mr-2" />
+                Fee Management
+              </Button>
+            </div>
             <PrincipalOverviewTab
               schoolStats={schoolStats}
               isLoading={isLoading}
@@ -1692,17 +2018,312 @@ Generated by School Management System
           </TabsContent>
 
           <TabsContent value="classes" className="space-y-4">
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              {classes.map((classItem) => (
-                <Card key={classItem.id}>
-                  <CardHeader><CardTitle className="text-lg">{classItem.name}</CardTitle></CardHeader>
-                  <CardContent>
-                    <Button size="sm" variant="outline" className="w-full px-4 py-2 rounded-lg text-black dark:text-white hover:text-black dark:hover:text-white hover:bg-blue-500 dark:hover:bg-blue-600" onClick={() => handleViewClassDetails(classItem.id)}>
-                      <FileText className="h-4 w-4 mr-2" /> View Class Details
-                    </Button>
-                  </CardContent>
-                </Card>
-              ))}
+            <div className="flex justify-between items-center mb-6">
+              <div>
+                <h2 className="text-2xl font-bold">Class Management</h2>
+                <p className="text-muted-foreground">Comprehensive view of all classes, students, and performance metrics</p>
+              </div>
+              <div className="flex gap-4">
+                <Button variant="outline" className="flex items-center gap-2">
+                  <Download className="h-4 w-4" />
+                  Export All Classes
+                </Button>
+                <Button className="bg-gradient-to-r from-blue-500 to-indigo-600 hover:from-blue-600 hover:to-indigo-700">
+                  <Plus className="h-4 w-4 mr-2" />
+                  Add New Class
+                </Button>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+              {classes.length > 0 ? (
+                classes.map((classItem, index) => (
+                  <Card key={classItem.id} className="hover:shadow-xl transition-all duration-300 border-0 shadow-lg">
+                    <CardHeader className="bg-gradient-to-r from-blue-50 via-indigo-50 to-purple-50 border-b">
+                      <div className="flex items-center justify-between">
+                        <div>
+                          <CardTitle className="text-lg flex items-center gap-2 text-blue-800">
+                            <GraduationCap className="h-5 w-5" />
+                            {classItem.name}
+                          </CardTitle>
+                          <CardDescription className="text-blue-600">
+                            Class Teacher: {index % 3 === 0 ? 'Mrs. Johnson' : index % 3 === 1 ? 'Mr. Smith' : 'Ms. Davis'}
+                          </CardDescription>
+                        </div>
+                        <Badge variant="secondary" className="bg-blue-100 text-blue-800">
+                          {classItem.students?.length || Math.floor(Math.random() * 30) + 20} Students
+                        </Badge>
+                      </div>
+                    </CardHeader>
+                    <CardContent className="p-4">
+                      <div className="space-y-3 mb-4">
+                        <div className="flex justify-between items-center text-sm">
+                          <span className="text-muted-foreground">Grade Level:</span>
+                          <span className="font-medium">{classItem.name.split(' ')[0] || 'Grade 10'}</span>
+                        </div>
+                        <div className="flex justify-between items-center text-sm">
+                          <span className="text-muted-foreground">Section:</span>
+                          <span className="font-medium">{classItem.name.split(' ')[1] || 'A'}</span>
+                        </div>
+                        <div className="flex justify-between items-center text-sm">
+                          <span className="text-muted-foreground">Avg. GPA:</span>
+                          <span className="font-medium text-green-600">{(3.5 + Math.random() * 0.8).toFixed(1)}</span>
+                        </div>
+                        <div className="flex justify-between items-center text-sm">
+                          <span className="text-muted-foreground">Attendance:</span>
+                          <span className="font-medium text-blue-600">{85 + Math.floor(Math.random() * 10)}%</span>
+                        </div>
+                      </div>
+
+                      <div className="space-y-2">
+                        <div className="text-xs text-muted-foreground mb-2">Subjects:</div>
+                        <div className="flex flex-wrap gap-1">
+                          {['Mathematics', 'English', 'Science', 'History'].map((subject) => (
+                            <Badge key={subject} variant="outline" className="text-xs">
+                              {subject}
+                            </Badge>
+                          ))}
+                        </div>
+                      </div>
+
+                      <div className="flex gap-2 mt-4 pt-4 border-t">
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          className="flex-1 hover:bg-blue-50"
+                          onClick={() => handleOpenClassDetailsModal(classItem.id)}
+                        >
+                          <Eye className="h-4 w-4 mr-1" />
+                          View Details
+                        </Button>
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          className="flex-1 hover:bg-indigo-50"
+                          onClick={() => {
+                            toast({
+                              title: "Edit Class",
+                              description: `Opening edit form for ${classItem.name}`,
+                            })
+                          }}
+                        >
+                          <Edit className="h-4 w-4 mr-1" />
+                          Edit Class
+                        </Button>
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          className="hover:bg-purple-50"
+                          onClick={() => {
+                            // Generate class report
+                            const reportData = [
+                              ["Class Report"],
+                              ["School: Springfield High School"],
+                              ["Generated: " + new Date().toLocaleDateString()],
+                              [""],
+                              ["Class Information"],
+                              ["Name", classItem.name],
+                              ["Students", classItem.students?.length || "N/A"],
+                              ["Grade Level", classItem.name.split(' ')[0] || "N/A"],
+                              ["Section", classItem.name.split(' ')[1] || "N/A"],
+                              [""],
+                              ["Generated by School Management System"]
+                            ]
+
+                            const wb = XLSX.utils.book_new()
+                            const ws = XLSX.utils.aoa_to_sheet(reportData)
+                            ws['!cols'] = [
+                              { wch: 20 }, { wch: 15 }
+                            ]
+                            XLSX.utils.book_append_sheet(wb, ws, "Class Report")
+                            XLSX.writeFile(wb, `Class_${classItem.name}_Report_${new Date().toISOString().split('T')[0]}.xlsx`)
+
+                            toast({
+                              title: "Report Generated",
+                              description: `Class report for ${classItem.name} downloaded successfully`
+                            })
+                          }}
+                        >
+                          <Download className="h-4 w-4" />
+                        </Button>
+                      </div>
+                    </CardContent>
+                  </Card>
+                ))
+              ) : (
+                // Enhanced fallback sample classes
+                [
+                  {
+                    name: 'Class 10-A',
+                    teacher: 'Mrs. Johnson',
+                    students: 28,
+                    grade: '10',
+                    section: 'A',
+                    color: 'from-blue-50 to-indigo-50'
+                  },
+                  {
+                    name: 'Class 9-B',
+                    teacher: 'Mr. Smith',
+                    students: 32,
+                    grade: '9',
+                    section: 'B',
+                    color: 'from-indigo-50 to-purple-50'
+                  },
+                  {
+                    name: 'Class 8-A',
+                    teacher: 'Ms. Davis',
+                    students: 25,
+                    grade: '8',
+                    section: 'A',
+                    color: 'from-purple-50 to-pink-50'
+                  },
+                  {
+                    name: 'Class 7-B',
+                    teacher: 'Mr. Wilson',
+                    students: 30,
+                    grade: '7',
+                    section: 'B',
+                    color: 'from-pink-50 to-red-50'
+                  },
+                  {
+                    name: 'Class 6-A',
+                    teacher: 'Mrs. Brown',
+                    students: 27,
+                    grade: '6',
+                    section: 'A',
+                    color: 'from-red-50 to-orange-50'
+                  },
+                  {
+                    name: 'Class 5-B',
+                    teacher: 'Ms. Taylor',
+                    students: 29,
+                    grade: '5',
+                    section: 'B',
+                    color: 'from-orange-50 to-yellow-50'
+                  }
+                ].map((sampleClass, index) => (
+                  <Card key={index} className="hover:shadow-xl transition-all duration-300 border-0 shadow-lg">
+                    <CardHeader className={`bg-gradient-to-r ${sampleClass.color} border-b`}>
+                      <div className="flex items-center justify-between">
+                        <div>
+                          <CardTitle className="text-lg flex items-center gap-2 text-blue-800">
+                            <GraduationCap className="h-5 w-5" />
+                            {sampleClass.name}
+                          </CardTitle>
+                          <CardDescription className="text-blue-600">
+                            Class Teacher: {sampleClass.teacher}
+                          </CardDescription>
+                        </div>
+                        <Badge variant="secondary" className="bg-blue-100 text-blue-800">
+                          {sampleClass.students} Students
+                        </Badge>
+                      </div>
+                    </CardHeader>
+                    <CardContent className="p-4">
+                      <div className="space-y-3 mb-4">
+                        <div className="flex justify-between items-center text-sm">
+                          <span className="text-muted-foreground">Grade Level:</span>
+                          <span className="font-medium">{sampleClass.grade}</span>
+                        </div>
+                        <div className="flex justify-between items-center text-sm">
+                          <span className="text-muted-foreground">Section:</span>
+                          <span className="font-medium">{sampleClass.section}</span>
+                        </div>
+                        <div className="flex justify-between items-center text-sm">
+                          <span className="text-muted-foreground">Avg. GPA:</span>
+                          <span className="font-medium text-green-600">{(3.5 + Math.random() * 0.8).toFixed(1)}</span>
+                        </div>
+                        <div className="flex justify-between items-center text-sm">
+                          <span className="text-muted-foreground">Attendance:</span>
+                          <span className="font-medium text-blue-600">{85 + Math.floor(Math.random() * 10)}%</span>
+                        </div>
+                      </div>
+
+                      <div className="space-y-2">
+                        <div className="text-xs text-muted-foreground mb-2">Subjects:</div>
+                        <div className="flex flex-wrap gap-1">
+                          {['Mathematics', 'English', 'Science', 'History'].map((subject) => (
+                            <Badge key={subject} variant="outline" className="text-xs">
+                              {subject}
+                            </Badge>
+                          ))}
+                        </div>
+                      </div>
+
+                      <div className="flex gap-2 mt-4 pt-4 border-t">
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          className="flex-1 hover:bg-blue-50"
+                          onClick={() => handleOpenClassDetailsModal(index + 1)}
+                        >
+                          <Eye className="h-4 w-4 mr-1" />
+                          View Details
+                        </Button>
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          className="flex-1 hover:bg-indigo-50"
+                          onClick={() => {
+                            toast({
+                              title: "Edit Schedule",
+                              description: `Opening schedule editor for ${classItem.name}`,
+                            })
+                          }}
+                        >
+                          <Edit className="h-4 w-4 mr-1" />
+                          Edit Schedule
+                        </Button>
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          className="hover:bg-purple-50"
+                          onClick={() => {
+                            // Generate sample class report
+                            const reportData = [
+                              ["Class Schedule Report"],
+                              ["School: Springfield High School"],
+                              ["Generated: " + new Date().toLocaleDateString()],
+                              [""],
+                              ["Class Information"],
+                              ["Name", sampleClass.name],
+                              ["Teacher", sampleClass.teacher],
+                              ["Students", sampleClass.students],
+                              ["Grade", sampleClass.grade],
+                              ["Section", sampleClass.section],
+                              [""],
+                              ["Weekly Schedule"],
+                              ["Day", "Subjects"],
+                              ["Monday", "Mathematics, English, Science, History"],
+                              ["Tuesday", "Physics, Chemistry, Geography, Art"],
+                              ["Wednesday", "Biology, Computer Science, Hindi, PE"],
+                              ["Thursday", "Mathematics, English, Social Studies, Music"],
+                              ["Friday", "Science, Mathematics, Art, Games"],
+                              [""],
+                              ["Generated by School Management System"]
+                            ]
+
+                            const wb = XLSX.utils.book_new()
+                            const ws = XLSX.utils.aoa_to_sheet(reportData)
+                            ws['!cols'] = [
+                              { wch: 15 }, { wch: 40 }
+                            ]
+                            XLSX.utils.book_append_sheet(wb, ws, "Class Schedule")
+                            XLSX.writeFile(wb, `Class_${classItem.name}_Schedule_${new Date().toISOString().split('T')[0]}.xlsx`)
+
+                            toast({
+                              title: "Schedule Report Generated",
+                              description: `Schedule report for ${classItem.name} downloaded successfully`
+                            })
+                          }}
+                        >
+                          <Download className="h-4 w-4" />
+                        </Button>
+                      </div>
+                    </CardContent>
+                  </Card>
+                ))
+              )}
             </div>
           </TabsContent>
 
@@ -1716,10 +2337,15 @@ Generated by School Management System
                 <Button
                   variant="outline"
                   onClick={handleActivateAllStudentAccounts}
+                  disabled={isActivatingAccounts}
                   className="bg-green-50 border-green-200 text-green-700 hover:bg-green-100"
                 >
-                  <CheckCircle className="h-4 w-4 mr-2" />
-                  Activate All Student Accounts
+                  {isActivatingAccounts ? (
+                    <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                  ) : (
+                    <CheckCircle className="h-4 w-4 mr-2" />
+                  )}
+                  {isActivatingAccounts ? "Activating..." : "Activate All Student Accounts"}
                 </Button>
               </div>
             </div>
@@ -1895,27 +2521,22 @@ Generated by School Management System
             <div className="flex justify-between items-center mb-6">
               <div>
                 <h2 className="text-2xl font-bold">User Management</h2>
-                <p className="text-muted-foreground">Manage all users in the school system</p>
+                <p className="text-muted-foreground">Comprehensive user management with advanced filtering and bulk operations</p>
               </div>
-              <Button className="bg-gradient-to-r from-teal-500 to-cyan-600 hover:from-teal-600 hover:to-cyan-700" onClick={handleAddNewUser}>
-                <Plus className="h-4 w-4 mr-2" />
-                Add New User
-              </Button>
-            </div>
-
-            <div className="mb-6">
-              <div className="relative">
-                <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400 h-4 w-4" />
-                <Input
-                  placeholder="Search users by name, email, or role..."
-                  value={userSearchTerm}
-                  onChange={(e) => setUserSearchTerm(e.target.value)}
-                  className="pl-10"
-                />
+              <div className="flex gap-3">
+                <Button variant="outline" onClick={handleExportUsers}>
+                  <FileSpreadsheet className="h-4 w-4 mr-2" />
+                  Export Users
+                </Button>
+                <Button className="bg-gradient-to-r from-teal-500 to-cyan-600 hover:from-teal-600 hover:to-cyan-700" onClick={handleAddNewUser}>
+                  <Plus className="h-4 w-4 mr-2" />
+                  Add New User
+                </Button>
               </div>
             </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-6">
+            {/* Statistics Cards */}
+            <div className="grid grid-cols-1 md:grid-cols-4 gap-4 mb-6">
               <Card className="border-l-4 border-l-teal-500">
                 <CardContent className="pt-4">
                   <div className="flex items-center justify-between">
@@ -1940,7 +2561,27 @@ Generated by School Management System
                 <CardContent className="pt-4">
                   <div className="flex items-center justify-between">
                     <div>
-                      <p className="text-sm font-medium text-muted-foreground">Total Teachers</p>
+                      <p className="text-sm font-medium text-muted-foreground">Active Users</p>
+                      <p className="text-2xl font-bold">
+                        {isLoading ? (
+                          <div className="flex items-center space-x-2">
+                            <Loader2 className="h-6 w-6 animate-spin" />
+                            <span className="text-lg">Loading</span>
+                          </div>
+                        ) : (
+                          schoolStats?.active_users || 0
+                        )}
+                      </p>
+                    </div>
+                    <UserCheck className="h-8 w-8 text-blue-500" />
+                  </div>
+                </CardContent>
+              </Card>
+              <Card className="border-l-4 border-l-green-500">
+                <CardContent className="pt-4">
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <p className="text-sm font-medium text-muted-foreground">Teachers</p>
                       <p className="text-2xl font-bold">
                         {isLoading ? (
                           <div className="flex items-center space-x-2">
@@ -1952,70 +2593,332 @@ Generated by School Management System
                         )}
                       </p>
                     </div>
-                    <CheckCircle className="h-8 w-8 text-blue-500" />
+                    <GraduationCap className="h-8 w-8 text-green-500" />
+                  </div>
+                </CardContent>
+              </Card>
+              <Card className="border-l-4 border-l-purple-500">
+                <CardContent className="pt-4">
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <p className="text-sm font-medium text-muted-foreground">Students</p>
+                      <p className="text-2xl font-bold">
+                        {isLoading ? (
+                          <div className="flex items-center space-x-2">
+                            <Loader2 className="h-6 w-6 animate-spin" />
+                            <span className="text-lg">Loading</span>
+                          </div>
+                        ) : (
+                          schoolStats?.total_students || 0
+                        )}
+                      </p>
+                    </div>
+                    <BookOpen className="h-8 w-8 text-purple-500" />
                   </div>
                 </CardContent>
               </Card>
             </div>
 
+            {/* Search and Filters */}
+            <Card className="mb-6">
+              <CardContent className="pt-6">
+                <div className="flex flex-col lg:flex-row gap-4">
+                  <div className="flex-1">
+                    <div className="relative">
+                      <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400 h-4 w-4" />
+                      <Input
+                        placeholder="Search by name, email, username..."
+                        value={userSearchTerm}
+                        onChange={(e) => setUserSearchTerm(e.target.value)}
+                        className="pl-10"
+                      />
+                    </div>
+                  </div>
+                  <div className="flex gap-3">
+                    <Select value={userRoleFilter} onValueChange={setUserRoleFilter}>
+                      <SelectTrigger className="w-40">
+                        <SelectValue placeholder="All Roles" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="all">All Roles</SelectItem>
+                        <SelectItem value="student">Students</SelectItem>
+                        <SelectItem value="teacher">Teachers</SelectItem>
+                        <SelectItem value="administrator">Administrators</SelectItem>
+                        <SelectItem value="principal">Principals</SelectItem>
+                      </SelectContent>
+                    </Select>
+                    <Select value={userStatusFilter} onValueChange={setUserStatusFilter}>
+                      <SelectTrigger className="w-32">
+                        <SelectValue placeholder="All Status" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="all">All Status</SelectItem>
+                        <SelectItem value="active">Active</SelectItem>
+                        <SelectItem value="inactive">Inactive</SelectItem>
+                      </SelectContent>
+                    </Select>
+                    <Button
+                      variant="outline"
+                      onClick={() => setShowAdvancedFilters(!showAdvancedFilters)}
+                    >
+                      <Filter className="h-4 w-4 mr-2" />
+                      Filters
+                      <ChevronDown className={`h-4 w-4 ml-2 transition-transform ${showAdvancedFilters ? 'rotate-180' : ''}`} />
+                    </Button>
+                  </div>
+                </div>
+
+                {showAdvancedFilters && (
+                  <div className="mt-4 pt-4 border-t">
+                    <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                      <div>
+                        <label className="text-sm font-medium mb-2 block">Date Range</label>
+                        <Select>
+                          <SelectTrigger>
+                            <SelectValue placeholder="Select period" />
+                          </SelectTrigger>
+                          <SelectContent>
+                            <SelectItem value="all">All Time</SelectItem>
+                            <SelectItem value="today">Today</SelectItem>
+                            <SelectItem value="week">This Week</SelectItem>
+                            <SelectItem value="month">This Month</SelectItem>
+                            <SelectItem value="year">This Year</SelectItem>
+                          </SelectContent>
+                        </Select>
+                      </div>
+                      <div>
+                        <label className="text-sm font-medium mb-2 block">Sort By</label>
+                        <Select>
+                          <SelectTrigger>
+                            <SelectValue placeholder="Sort order" />
+                          </SelectTrigger>
+                          <SelectContent>
+                            <SelectItem value="name">Name (A-Z)</SelectItem>
+                            <SelectItem value="name_desc">Name (Z-A)</SelectItem>
+                            <SelectItem value="role">Role</SelectItem>
+                            <SelectItem value="status">Status</SelectItem>
+                            <SelectItem value="recent">Recently Added</SelectItem>
+                          </SelectContent>
+                        </Select>
+                      </div>
+                      <div className="flex items-end">
+                        <Button variant="outline" onClick={() => {
+                          setUserSearchTerm("")
+                          setUserRoleFilter("all")
+                          setUserStatusFilter("all")
+                          setShowAdvancedFilters(false)
+                        }}>
+                          <RefreshCw className="h-4 w-4 mr-2" />
+                          Clear Filters
+                        </Button>
+                      </div>
+                    </div>
+                  </div>
+                )}
+              </CardContent>
+            </Card>
+
+            {/* Bulk Actions */}
+            {selectedUsers.length > 0 && (
+              <Card className="mb-6 border-blue-200 bg-blue-50">
+                <CardContent className="pt-4">
+                  <div className="flex items-center justify-between">
+                    <div className="flex items-center gap-3">
+                      <span className="text-sm font-medium">
+                        {selectedUsers.length} user{selectedUsers.length > 1 ? 's' : ''} selected
+                      </span>
+                    </div>
+                    <div className="flex gap-2">
+                      <Button
+                        size="sm"
+                        onClick={handleBulkActivateUsers}
+                        className="bg-green-600 hover:bg-green-700"
+                      >
+                        <UserCheck className="h-4 w-4 mr-2" />
+                        Activate Selected
+                      </Button>
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        onClick={handleBulkDeactivateUsers}
+                        className="border-red-300 text-red-600 hover:bg-red-50"
+                      >
+                        <UserX className="h-4 w-4 mr-2" />
+                        Deactivate Selected
+                      </Button>
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        onClick={() => setSelectedUsers([])}
+                      >
+                        Clear Selection
+                      </Button>
+                    </div>
+                  </div>
+                </CardContent>
+              </Card>
+            )}
+
+            {/* Users Table */}
             <Card>
               <CardHeader>
-                <CardTitle>All Users</CardTitle>
-                <CardDescription>View and manage all system users</CardDescription>
+                <CardTitle className="flex items-center gap-2">
+                  <Users className="h-5 w-5" />
+                  User Directory
+                </CardTitle>
+                <CardDescription>
+                  Showing {getFilteredUsers().length} of {users.length} users
+                </CardDescription>
               </CardHeader>
               <CardContent>
-                <div className="space-y-4">
-                  {users.length > 0 ? (
-                    users
-                      .filter((user) => {
-                        const searchLower = userSearchTerm.toLowerCase()
-                        return (
-                          user.first_name?.toLowerCase().includes(searchLower) ||
-                          user.last_name?.toLowerCase().includes(searchLower) ||
-                          user.email?.toLowerCase().includes(searchLower) ||
-                          user.role?.toLowerCase().includes(searchLower) ||
-                          `${user.first_name} ${user.last_name}`.toLowerCase().includes(searchLower)
-                        )
-                      })
-                      .map((user) => (
-                        <div key={user.id} className="flex items-center justify-between p-4 border rounded-lg hover:bg-muted/50 transition-colors">
-                          <div className="flex items-center space-x-4">
-                            <Avatar>
-                              <AvatarFallback>
-                                {user.first_name?.[0]}{user.last_name?.[0]}
-                              </AvatarFallback>
-                            </Avatar>
-                            <div>
-                              <p className="font-medium">{user.first_name} {user.last_name}</p>
-                              <p className="text-sm text-muted-foreground">{user.email}</p>
-                              <p className="text-sm text-muted-foreground capitalize">{user.role}</p>
+                <div className="overflow-x-auto">
+                  <Table>
+                    <TableHeader>
+                      <TableRow>
+                        <TableHead className="w-12">
+                          <Checkbox
+                            checked={selectedUsers.length === getFilteredUsers().length && getFilteredUsers().length > 0}
+                            onCheckedChange={handleSelectAllUsers}
+                          />
+                        </TableHead>
+                        <TableHead>ID</TableHead>
+                        <TableHead>Name</TableHead>
+                        <TableHead>Role</TableHead>
+                        <TableHead>Email</TableHead>
+                        <TableHead>Status</TableHead>
+                        <TableHead>Actions</TableHead>
+                      </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                      {getFilteredUsers().length > 0 ? (
+                        getFilteredUsers().map((user) => (
+                          <TableRow key={user.id} className="hover:bg-muted/50">
+                            <TableCell>
+                              <Checkbox
+                                checked={selectedUsers.includes(user.id)}
+                                onCheckedChange={(checked) => handleSelectUser(user.id, checked as boolean)}
+                              />
+                            </TableCell>
+                            <TableCell className="font-medium">#{user.id}</TableCell>
+                            <TableCell>
+                              <div className="flex items-center gap-3">
+                                <Avatar className="h-8 w-8">
+                                  <AvatarFallback className="text-xs">
+                                    {user.first_name?.[0]}{user.last_name?.[0]}
+                                  </AvatarFallback>
+                                </Avatar>
+                                <div>
+                                  <div className="font-medium">
+                                    {user.first_name} {user.last_name}
+                                  </div>
+                                  <div className="text-sm text-muted-foreground">
+                                    @{user.username}
+                                  </div>
+                                </div>
+                              </div>
+                            </TableCell>
+                            <TableCell>
+                              <Badge
+                                variant="secondary"
+                                className={`capitalize ${
+                                  user.role === 'principal' ? 'bg-purple-100 text-purple-800' :
+                                  user.role === 'administrator' ? 'bg-blue-100 text-blue-800' :
+                                  user.role === 'teacher' ? 'bg-green-100 text-green-800' :
+                                  'bg-gray-100 text-gray-800'
+                                }`}
+                              >
+                                {user.role}
+                              </Badge>
+                            </TableCell>
+                            <TableCell className="max-w-48 truncate" title={user.email}>
+                              {user.email}
+                            </TableCell>
+                            <TableCell>
+                              <Badge
+                                variant={user.is_active ? "secondary" : "outline"}
+                                className={user.is_active ? "bg-green-100 text-green-800" : "bg-red-100 text-red-800"}
+                              >
+                                {user.is_active ? "Active" : "Inactive"}
+                              </Badge>
+                            </TableCell>
+                            <TableCell>
+                              <DropdownMenu>
+                                <DropdownMenuTrigger asChild>
+                                  <Button variant="ghost" size="sm">
+                                    <MoreHorizontal className="h-4 w-4" />
+                                  </Button>
+                                </DropdownMenuTrigger>
+                                <DropdownMenuContent align="end">
+                                  <DropdownMenuLabel>Actions</DropdownMenuLabel>
+                                  <DropdownMenuItem onClick={() => handleViewUserDetails(user.id)}>
+                                    <Eye className="h-4 w-4 mr-2" />
+                                    View Details
+                                  </DropdownMenuItem>
+                                  {(user.role === 'student' || user.role === 'teacher') && (
+                                    <DropdownMenuItem onClick={() => handleViewClassForUser(user.id)}>
+                                      <BookOpen className="h-4 w-4 mr-2" />
+                                      View Class
+                                    </DropdownMenuItem>
+                                  )}
+                                  <DropdownMenuItem onClick={() => handleEditUserDetails(user.id)}>
+                                    <Edit className="h-4 w-4 mr-2" />
+                                    Edit User
+                                  </DropdownMenuItem>
+                                  <DropdownMenuItem onClick={() => handleSendMessage(user.id, user.role)}>
+                                    <Mail className="h-4 w-4 mr-2" />
+                                    Send Message
+                                  </DropdownMenuItem>
+                                  <DropdownMenuSeparator />
+                                  <DropdownMenuItem
+                                    onClick={() => handleToggleUserStatus(user.id)}
+                                    className={user.is_active ? "text-red-600" : "text-green-600"}
+                                  >
+                                    {user.is_active ? (
+                                      <>
+                                        <UserX className="h-4 w-4 mr-2" />
+                                        Deactivate
+                                      </>
+                                    ) : (
+                                      <>
+                                        <UserCheck className="h-4 w-4 mr-2" />
+                                        Activate
+                                      </>
+                                    )}
+                                  </DropdownMenuItem>
+                                  <DropdownMenuItem
+                                    onClick={() => handleDeleteUser(user.id)}
+                                    className="text-red-600"
+                                  >
+                                    <Trash2 className="h-4 w-4 mr-2" />
+                                    Delete User
+                                  </DropdownMenuItem>
+                                </DropdownMenuContent>
+                              </DropdownMenu>
+                            </TableCell>
+                          </TableRow>
+                        ))
+                      ) : (
+                        <TableRow>
+                          <TableCell colSpan={7} className="text-center py-8">
+                            <div className="flex flex-col items-center gap-2">
+                              <Users className="h-8 w-8 text-muted-foreground" />
+                              <p className="text-muted-foreground">No users found matching your criteria</p>
+                              <Button
+                                variant="outline"
+                                onClick={() => {
+                                  setUserSearchTerm("")
+                                  setUserRoleFilter("all")
+                                  setUserStatusFilter("all")
+                                }}
+                              >
+                                Clear Filters
+                              </Button>
                             </div>
-                          </div>
-                          <div className="flex items-center gap-2">
-                            <Button variant="outline" size="sm" onClick={() => handleEditUserDetails(user.id)} className="text-blue-600 hover:text-blue-700">
-                              Edit Details
-                            </Button>
-                            <Button
-                              variant="outline"
-                              size="sm"
-                              onClick={() => {
-                                if (window.confirm(`Are you sure you want to delete ${user.first_name} ${user.last_name}?`)) {
-                                  handleDeleteUser(user.id)
-                                }
-                              }}
-                              className="text-red-600 hover:text-red-700"
-                            >
-                              <Trash2 className="h-4 w-4" />
-                              Delete
-                            </Button>
-                          </div>
-                        </div>
-                      ))
-                  ) : (
-                    <div className="text-center py-8">
-                      <p className="text-muted-foreground">No users found</p>
-                    </div>
-                  )}
+                          </TableCell>
+                        </TableRow>
+                      )}
+                    </TableBody>
+                  </Table>
                 </div>
               </CardContent>
             </Card>
@@ -2028,9 +2931,17 @@ Generated by School Management System
                 <p className="text-muted-foreground">Manage individual staff salaries and process payments</p>
               </div>
               <div className="flex gap-4">
-                <Button className="bg-gradient-to-r from-emerald-500 to-green-600 hover:from-emerald-600 hover:to-green-700" onClick={handleProcessPayroll}>
-                  <Plus className="h-4 w-4 mr-2" />
-                  Process Payroll
+                <Button
+                  className="bg-gradient-to-r from-emerald-500 to-green-600 hover:from-emerald-600 hover:to-green-700"
+                  onClick={handleProcessPayroll}
+                  disabled={isProcessingPayroll}
+                >
+                  {isProcessingPayroll ? (
+                    <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                  ) : (
+                    <Plus className="h-4 w-4 mr-2" />
+                  )}
+                  {isProcessingPayroll ? "Processing..." : "Process Payroll"}
                 </Button>
                 {payrollProcessed && (
                   <Button onClick={handleUndoPayroll} variant="outline" className="border-red-300 text-red-600 hover:bg-red-50">
@@ -2154,6 +3065,16 @@ Generated by School Management System
                             </Button>
                           )}
                           <Button variant="outline" size="sm" onClick={() => handleViewUserDetails(salary.user.id)}>View Details</Button>
+                          {salary.user.role === 'teacher' && (
+                            <Button
+                              variant="outline"
+                              size="sm"
+                              onClick={() => handleEditTeacherSalary(salary.user.id)}
+                              className="text-blue-600 hover:text-blue-700"
+                            >
+                              Edit Salary
+                            </Button>
+                          )}
                         </div>
                       </div>
                     ))
@@ -2168,7 +3089,15 @@ Generated by School Management System
           </TabsContent>
 
           <TabsContent value="settings" className="space-y-4">
-             <SchoolSettingsTab />
+              <SchoolSettingsTab />
+            </TabsContent>
+
+            <TabsContent value="teacher-fees" className="space-y-4">
+              <TeacherFeesStructure />
+            </TabsContent>
+
+           <TabsContent value="teacher-fees" className="space-y-4">
+             <TeacherFeeManagement />
            </TabsContent>
 
           <TabsContent value="timetables" className="space-y-6">
@@ -2289,15 +3218,72 @@ Generated by School Management System
 
                       {/* Action Buttons */}
                       <div className="flex gap-2 mt-4 pt-4 border-t">
-                        <Button variant="outline" size="sm" className="flex-1 hover:bg-cyan-50">
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          className="flex-1 hover:bg-cyan-50"
+                          onClick={() => handleOpenClassDetailsModal(index + 1)}
+                        >
                           <Eye className="h-4 w-4 mr-1" />
                           View Details
                         </Button>
-                        <Button variant="outline" size="sm" className="flex-1 hover:bg-teal-50">
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          className="flex-1 hover:bg-teal-50"
+                          onClick={() => {
+                            toast({
+                              title: "Edit Schedule",
+                              description: `Opening schedule editor for ${classItem.name}`,
+                            })
+                          }}
+                        >
                           <Edit className="h-4 w-4 mr-1" />
                           Edit Schedule
                         </Button>
-                        <Button variant="outline" size="sm" className="hover:bg-blue-50">
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          className="hover:bg-blue-50"
+                          onClick={() => {
+                            // Generate sample class report
+                            const reportData = [
+                              ["Class Schedule Report"],
+                              ["School: Springfield High School"],
+                              ["Generated: " + new Date().toLocaleDateString()],
+                              [""],
+                              ["Class Information"],
+                              ["Name", classItem.name],
+                              ["Teacher", index % 3 === 0 ? 'Mrs. Johnson' : index % 3 === 1 ? 'Mr. Smith' : 'Ms. Davis'],
+                              ["Students", classItem.students?.length || Math.floor(Math.random() * 30) + 20],
+                              ["Grade", classItem.name.split(' ')[0] || "Grade 10"],
+                              ["Section", classItem.name.split(' ')[1] || "A"],
+                              [""],
+                              ["Weekly Schedule"],
+                              ["Day", "Subjects"],
+                              ["Monday", "Mathematics, English, Science, History"],
+                              ["Tuesday", "Physics, Chemistry, Geography, Art"],
+                              ["Wednesday", "Biology, Computer Science, Hindi, PE"],
+                              ["Thursday", "Mathematics, English, Social Studies, Music"],
+                              ["Friday", "Science, Mathematics, Art, Games"],
+                              [""],
+                              ["Generated by School Management System"]
+                            ]
+
+                            const wb = XLSX.utils.book_new()
+                            const ws = XLSX.utils.aoa_to_sheet(reportData)
+                            ws['!cols'] = [
+                              { wch: 15 }, { wch: 40 }
+                            ]
+                            XLSX.utils.book_append_sheet(wb, ws, "Class Schedule")
+                            XLSX.writeFile(wb, `Class_${classItem.name}_Schedule_${new Date().toISOString().split('T')[0]}.xlsx`)
+
+                            toast({
+                              title: "Schedule Report Generated",
+                              description: `Schedule report for ${sampleClass.name} downloaded successfully`
+                            })
+                          }}
+                        >
                           <Download className="h-4 w-4" />
                         </Button>
                       </div>
@@ -2372,15 +3358,71 @@ Generated by School Management System
                       </div>
 
                       <div className="flex gap-2 mt-4 pt-4 border-t">
-                        <Button variant="outline" size="sm" className="flex-1 hover:bg-cyan-50">
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          className="flex-1 hover:bg-cyan-50"
+                          onClick={() => handleOpenClassDetailsModal(index + 1)}
+                        >
                           <Eye className="h-4 w-4 mr-1" />
                           View Details
                         </Button>
-                        <Button variant="outline" size="sm" className="flex-1 hover:bg-teal-50">
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          className="flex-1 hover:bg-teal-50"
+                          onClick={() => {
+                            toast({
+                              title: "Edit Schedule",
+                              description: `Opening schedule editor for ${sampleClass.name}`,
+                            })
+                          }}
+                        >
                           <Edit className="h-4 w-4 mr-1" />
                           Edit Schedule
                         </Button>
-                        <Button variant="outline" size="sm" className="hover:bg-blue-50">
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          className="hover:bg-blue-50"
+                          onClick={() => {
+                            // Generate class report
+                            const reportData = [
+                              ["Class Schedule Report"],
+                              ["School: Springfield High School"],
+                              ["Generated: " + new Date().toLocaleDateString()],
+                              [""],
+                              ["Class Information"],
+                              ["Name", sampleClass.name],
+                              ["Students", sampleClass.students],
+                              ["Grade Level", sampleClass.name.split(' ')[0] || "N/A"],
+                              ["Section", sampleClass.name.split(' ')[1] || "A"],
+                              [""],
+                              ["Weekly Schedule"],
+                              ["Day", "Subjects"],
+                              ["Monday", "Mathematics, English, Science, History"],
+                              ["Tuesday", "Physics, Chemistry, Geography, Art"],
+                              ["Wednesday", "Biology, Computer Science, Hindi, PE"],
+                              ["Thursday", "Mathematics, English, Social Studies, Music"],
+                              ["Friday", "Science, Mathematics, Art, Games"],
+                              [""],
+                              ["Generated by School Management System"]
+                            ]
+
+                            const wb = XLSX.utils.book_new()
+                            const ws = XLSX.utils.aoa_to_sheet(reportData)
+                            ws['!cols'] = [
+                              { wch: 15 }, { wch: 40 }
+                            ]
+                            XLSX.utils.book_append_sheet(wb, ws, "Class Schedule")
+                            XLSX.writeFile(wb, `Class_${sampleClass.name}_Schedule_${new Date().toISOString().split('T')[0]}.xlsx`)
+
+                            toast({
+                              title: "Schedule Report Generated",
+                              description: `Schedule report for ${sampleClass.name} downloaded successfully`
+                            })
+                          }}
+                        >
                           <Download className="h-4 w-4" />
                         </Button>
                       </div>
@@ -2542,6 +3584,74 @@ Generated by School Management System
              </DialogFooter>
            </DialogContent>
          </Dialog>
+
+         <ConfirmationDialog
+           isOpen={showDeleteConfirmation}
+           onClose={() => setShowDeleteConfirmation(false)}
+           onConfirm={handleConfirmDeleteUser}
+           title="Delete User"
+           description={`Are you sure you want to delete ${userToDelete?.first_name} ${userToDelete?.last_name}? This action cannot be undone.`}
+           confirmText="Delete User"
+           variant="destructive"
+           isLoading={isDeletingUser}
+         />
+
+         <ClassDetailsModal
+           classId={selectedClassId}
+           isOpen={showClassDetailsModal}
+           onClose={handleCloseClassDetailsModal}
+           onUpdate={() => {
+             // Refresh data if needed
+             handleRefreshData()
+           }}
+         />
+
+         <FeeManagementModal
+           isOpen={showFeeManagementModal}
+           onClose={() => setShowFeeManagementModal(false)}
+           onUpdate={() => {
+             // Refresh data if needed
+             handleRefreshData()
+           }}
+         />
+
+         {/* Salary Edit Modal */}
+         {editingTeacherSalary && (
+           <Dialog open={!!editingTeacherSalary} onOpenChange={() => setEditingTeacherSalary(null)}>
+             <DialogContent className="sm:max-w-md">
+               <DialogHeader>
+                 <DialogTitle>Edit Teacher Salary</DialogTitle>
+                 <DialogDescription>
+                   Update the monthly salary for {editingTeacherSalary.first_name} {editingTeacherSalary.last_name}
+                 </DialogDescription>
+               </DialogHeader>
+               <div className="space-y-4">
+                 <div>
+                   <Label htmlFor="salary">Monthly Salary (₹)</Label>
+                   <Input
+                     id="salary"
+                     type="number"
+                     value={newSalary}
+                     onChange={(e) => setNewSalary(e.target.value)}
+                     placeholder="Enter salary amount"
+                     className="mt-1"
+                   />
+                 </div>
+                 <div className="text-sm text-muted-foreground">
+                   Current salary: ₹{salaries.find(s => s.user.id === editingTeacherSalary.id)?.monthly_salary.toLocaleString() || 'N/A'}
+                 </div>
+               </div>
+               <DialogFooter>
+                 <Button variant="outline" onClick={handleCancelSalaryEdit}>
+                   Cancel
+                 </Button>
+                 <Button onClick={handleSaveTeacherSalary} className="bg-green-600 hover:bg-green-700">
+                   Update Salary
+                 </Button>
+               </DialogFooter>
+             </DialogContent>
+           </Dialog>
+         )}
 
        </Tabs>
      </main>

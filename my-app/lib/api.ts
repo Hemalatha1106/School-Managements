@@ -177,6 +177,9 @@ export const api = {
     login: (username: string, password: string) => apiClient.login(username, password),
     logout: () => apiClient.logout(),
     getCurrentUser: () => apiClient.getCurrentUser(),
+    passwordReset: (identifier: string) => apiClient.post('/auth/password-reset/', { identifier }),
+    passwordResetConfirm: (token: string, newPassword: string) =>
+      apiClient.post('/auth/password-reset-confirm/', { token, new_password: newPassword }),
   },
   students: {
     list: () => apiClient.get("/students/"),
@@ -254,6 +257,9 @@ export const api = {
   },
   health: {
     check: () => apiClient.get("/health/"),
+  },
+  config: {
+    getSchoolConfig: () => apiClient.get("/config/"),
   },
     periods: {
       list: () => apiClient.get("/periods/"),

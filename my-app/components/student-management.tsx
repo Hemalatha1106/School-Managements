@@ -26,6 +26,7 @@ import {
   TableRow,
 } from "@/components/ui/table"
 import { Loader2, UserPlus, Edit, Trash2, Search, GraduationCap, Users, BookOpen } from "lucide-react"
+import { ConfirmationDialog } from "@/components/confirmation-dialog"
 
 // Define the structure of a Student object based on your serializers
 interface Student {
@@ -56,6 +57,9 @@ export function StudentManagement() {
   const [formData, setFormData] = useState<Student>(INITIAL_FORM_STATE)
   const [isEditing, setIsEditing] = useState(false)
   const [isSubmitting, setIsSubmitting] = useState(false)
+  const [showDeleteConfirmation, setShowDeleteConfirmation] = useState(false)
+  const [studentToDelete, setStudentToDelete] = useState<Student | null>(null)
+  const [isDeleting, setIsDeleting] = useState(false)
 
   // --- Data Fetching ---
   const fetchStudents = async () => {
@@ -92,15 +96,29 @@ export function StudentManagement() {
     setIsDialogOpen(true)
   }
 
-  const handleDelete = async (studentId: number) => {
-    if (!window.confirm("Are you sure you want to delete this student? This action cannot be undone.")) return
+  const handleDelete = (student: Student) => {
+    setStudentToDelete(student)
+    setShowDeleteConfirmation(true)
+  }
 
-    const response = await api.students.delete(studentId)
-    if (response.success) {
-      toast({ title: "Success", description: "Student deleted successfully." })
-      fetchStudents() // Refresh the list from the database
-    } else {
-      toast({ variant: "destructive", title: "Error", description: response.message || "Failed to delete student." })
+  const handleConfirmDelete = async () => {
+    if (!studentToDelete) return
+
+    setIsDeleting(true)
+    try {
+      const response = await api.students.delete(studentToDelete.user.id)
+      if (response.success) {
+        toast({ title: "Success", description: "Student deleted successfully." })
+        fetchStudents() // Refresh the list from the database
+      } else {
+        throw new Error(response.message || "Failed to delete student.")
+      }
+    } catch (error: any) {
+      toast({ variant: "destructive", title: "Error", description: error.message })
+    } finally {
+      setIsDeleting(false)
+      setShowDeleteConfirmation(false)
+      setStudentToDelete(null)
     }
   }
 
@@ -341,7 +359,7 @@ export function StudentManagement() {
                       <Button variant="outline" size="sm" onClick={() => handleEdit(student)}>
                         <Edit className="h-4 w-4" />
                       </Button>
-                      <Button variant="destructive" size="sm" onClick={() => handleDelete(student.user.id)}>
+                      <Button variant="destructive" size="sm" onClick={() => handleDelete(student)}>
                         <Trash2 className="h-4 w-4" />
                       </Button>
                     </TableCell>
@@ -358,6 +376,17 @@ export function StudentManagement() {
           </Table>
         </CardContent>
       </Card>
+
+      <ConfirmationDialog
+        isOpen={showDeleteConfirmation}
+        onClose={() => setShowDeleteConfirmation(false)}
+        onConfirm={handleConfirmDelete}
+        title="Delete Student"
+        description={`Are you sure you want to delete ${studentToDelete?.user.first_name} ${studentToDelete?.user.last_name}? This action cannot be undone.`}
+        confirmText="Delete Student"
+        variant="destructive"
+        isLoading={isDeleting}
+      />
     </div>
   )
 }

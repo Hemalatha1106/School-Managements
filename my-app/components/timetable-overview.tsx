@@ -253,7 +253,7 @@ export function TimetableOverview() {
             Weekly Schedule
           </CardTitle>
           <CardDescription>
-            {selectedClassId === "all" ? "All classes" : `Class ${classes.find(c => c.id.toString() === selectedClassId)?.name}`}
+            {selectedClassId === "all" ? "All classes" : `${classes.find(c => c.id.toString() === selectedClassId)?.name}`}
             • {filteredTimetable.length} total slots • {uniqueSubjects.length} subjects
           </CardDescription>
         </CardHeader>

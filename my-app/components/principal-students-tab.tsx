@@ -6,7 +6,8 @@ import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
 import { Input } from "@/components/ui/input"
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
-import { Plus, Search, CheckCircle, AlertCircle } from "lucide-react"
+import { Plus, Search, CheckCircle, AlertCircle, DollarSign, Eye } from "lucide-react"
+import { FeeDetailsModal } from "./fee-details-modal"
 
 interface StudentFromAPI {
   user: {
@@ -60,6 +61,11 @@ export default function PrincipalStudentsTab({
   handleEditStudent,
   handleSendMessage
 }: PrincipalStudentsTabProps) {
+  const [showFeeDetailsModal, setShowFeeDetailsModal] = React.useState(false)
+  const [selectedStudentForFees, setSelectedStudentForFees] = React.useState<{
+    id: number
+    name: string
+  } | null>(null)
   return (
     <div className="space-y-4">
       <div className="flex justify-between items-center mb-6">
@@ -194,7 +200,7 @@ export default function PrincipalStudentsTab({
                       </Avatar>
                       <div>
                         <p className="font-medium">{student.user.first_name} {student.user.last_name}</p>
-                        <p className="text-sm text-muted-foreground">Class {student.school_class}</p>
+                        <p className="text-sm text-muted-foreground">{student.school_class}</p>
                       </div>
                     </div>
                     <div className="flex items-center gap-2">
@@ -203,6 +209,21 @@ export default function PrincipalStudentsTab({
                       </Badge>
                       <Button variant="outline" size="sm" onClick={() => handleViewStudentInfo(student.user.id)}>View Details</Button>
                       <Button variant="outline" size="sm" onClick={() => handleEditStudent(student.user.id)}>Edit</Button>
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={() => {
+                          setSelectedStudentForFees({
+                            id: student.user.id,
+                            name: `${student.user.first_name} ${student.user.last_name}`
+                          })
+                          setShowFeeDetailsModal(true)
+                        }}
+                        className="text-green-600 hover:text-green-700"
+                      >
+                        <DollarSign className="h-3 w-3 mr-1" />
+                        Fee Details
+                      </Button>
                       <Button variant="outline" size="sm" onClick={() => handleSendMessage(student.user.id, 'student')} className="text-blue-600 hover:text-blue-700">
                         Send Message
                       </Button>
@@ -217,6 +238,14 @@ export default function PrincipalStudentsTab({
           </div>
         </CardContent>
       </Card>
+
+      {/* Fee Details Modal */}
+      <FeeDetailsModal
+        isOpen={showFeeDetailsModal}
+        onClose={() => setShowFeeDetailsModal(false)}
+        studentId={selectedStudentForFees?.id}
+        studentName={selectedStudentForFees?.name}
+      />
     </div>
   )
 }

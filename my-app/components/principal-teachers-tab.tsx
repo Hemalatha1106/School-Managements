@@ -1,12 +1,13 @@
 "use client"
 
-import React from "react"
+import React, { useState } from "react"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
 import { Input } from "@/components/ui/input"
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
-import { Plus, Search, CheckCircle, AlertCircle } from "lucide-react"
+import { Plus, Search, CheckCircle, AlertCircle, User, Shield } from "lucide-react"
+import TeacherDetailsModal from "./teacher-details-modal"
 
 interface User {
   id: number
@@ -52,6 +53,19 @@ export default function PrincipalTeachersTab({
   handleEditUserDetails,
   handleSendMessage
 }: PrincipalTeachersTabProps) {
+  const [selectedTeacherId, setSelectedTeacherId] = useState<number | null>(null)
+  const [showTeacherDetailsModal, setShowTeacherDetailsModal] = useState(false)
+
+  const handleOpenTeacherDetails = (teacherId: number) => {
+    setSelectedTeacherId(teacherId)
+    setShowTeacherDetailsModal(true)
+  }
+
+  const handleCloseTeacherDetails = () => {
+    setShowTeacherDetailsModal(false)
+    setSelectedTeacherId(null)
+  }
+
   return (
     <div className="space-y-4">
       <div className="flex justify-between items-center mb-6">
@@ -182,6 +196,15 @@ export default function PrincipalTeachersTab({
                       <Badge variant={user.is_active ? "secondary" : "outline"} className={user.is_active ? "bg-green-100 text-green-800" : "bg-red-100 text-red-800"}>
                         {user.is_active ? "Active" : "Inactive"}
                       </Badge>
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={() => handleOpenTeacherDetails(user.id)}
+                        className="bg-blue-50 border-blue-200 text-blue-700 hover:bg-blue-100"
+                      >
+                        <Shield className="h-4 w-4 mr-1" />
+                        Teacher Details
+                      </Button>
                       <Button variant="outline" size="sm" onClick={() => handleViewUserDetails(user.id)}>View Profile</Button>
                       <Button variant="outline" size="sm" onClick={() => handleEditUserDetails(user.id)}>Edit Details</Button>
                       <Button variant="outline" size="sm" onClick={() => handleSendMessage(user.id, 'teacher')} className="text-blue-600 hover:text-blue-700">
@@ -198,6 +221,17 @@ export default function PrincipalTeachersTab({
           </div>
         </CardContent>
       </Card>
+
+      {/* Teacher Details Modal */}
+      <TeacherDetailsModal
+        teacherId={selectedTeacherId}
+        isOpen={showTeacherDetailsModal}
+        onClose={handleCloseTeacherDetails}
+        onUpdate={() => {
+          // Refresh data if needed
+          console.log('Teacher details updated')
+        }}
+      />
     </div>
   )
 }
