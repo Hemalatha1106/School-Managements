@@ -20,7 +20,7 @@ interface PrincipalSidebarProps {
 
 export default function PrincipalSidebar({ activeTab, setActiveTab }: PrincipalSidebarProps) {
   return (
-    <aside className="w-full lg:w-64 lg:flex-shrink-0 animate-slide-up">
+    <aside className="w-full lg:w-64 lg:flex-shrink-0 animate-slide-up max-h-screen overflow-y-auto">
       <Card className="h-full backdrop-blur-sm bg-white/90 dark:bg-slate-800/90 border border-white/60 dark:border-slate-200/20 shadow-xl">
         <CardHeader className="pb-4 bg-gradient-to-r from-blue-50 to-purple-50 dark:from-slate-800 dark:to-slate-700 rounded-t-lg">
           <CardTitle className="text-lg font-semibold flex items-center gap-3 text-foreground">

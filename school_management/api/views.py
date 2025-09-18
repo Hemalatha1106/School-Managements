@@ -208,6 +208,28 @@ class SchoolClassViewSet(viewsets.ModelViewSet):
     queryset = SchoolClass.objects.all()
     serializer_class = SchoolClassSerializer
 
+class SchoolViewSet(viewsets.ModelViewSet):
+    queryset = School.objects.all()
+    serializer_class = SchoolSerializer
+    permission_classes = [IsAdminUser]
+
+    def get_queryset(self):
+        # Return only one school record (assuming single school setup)
+        # If no school exists, this will return empty queryset
+        return School.objects.all()[:1] if School.objects.exists() else School.objects.none()
+
+    def get_object(self):
+        # For single school setup, always return the first (and only) school
+        if School.objects.exists():
+            return School.objects.first()
+        # If no school exists, create a default one
+        school = School.objects.create(
+            name="Springfield High School",
+            academic_year="2024-2025",
+            school_timings="8:00 AM - 3:00 PM"
+        )
+        return school
+
 class FeeTypeViewSet(viewsets.ModelViewSet):
     queryset = FeeType.objects.all().order_by('category', 'name')
     serializer_class = FeeTypeSerializer

@@ -135,6 +135,25 @@ class SchoolClassSerializer(serializers.ModelSerializer):
         model = SchoolClass
         fields = '__all__'
 
+class SchoolSerializer(serializers.ModelSerializer):
+    logo_url = serializers.SerializerMethodField()
+
+    class Meta:
+        model = School
+        fields = [
+            'id', 'name', 'address', 'phone', 'email', 'website',
+            'logo', 'logo_url', 'google_upi_id', 'razorpay_id',
+            'academic_year', 'school_timings', 'created_at', 'updated_at'
+        ]
+        read_only_fields = ['created_at', 'updated_at']
+
+    def get_logo_url(self, obj):
+        if obj.logo:
+            request = self.context.get('request')
+            if request:
+                return request.build_absolute_uri(obj.logo.url)
+        return None
+
 class GradeSerializer(serializers.ModelSerializer):
     assignment = AssignmentSerializer(read_only=True)
     class Meta:

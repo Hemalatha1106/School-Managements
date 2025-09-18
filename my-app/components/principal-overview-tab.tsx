@@ -120,15 +120,15 @@ export default function PrincipalOverviewTab({
       </div>
 
       {/* Charts Section */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mt-8">
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mt-8 overflow-hidden">
         {/* Student Attendance Chart */}
-        <Card>
+        <Card className="overflow-hidden">
           <CardHeader>
             <CardTitle className="text-lg">Student Attendance Overview</CardTitle>
             <CardDescription>Daily attendance statistics</CardDescription>
           </CardHeader>
           <CardContent>
-            <ChartContainer config={chartConfig} className="h-64">
+            <ChartContainer config={chartConfig} className="h-64 w-full">
               <PieChart>
                 <Pie
                   data={attendanceData}
@@ -161,13 +161,13 @@ export default function PrincipalOverviewTab({
         </Card>
 
         {/* Student Fee Payment Status Chart */}
-        <Card>
+        <Card className="overflow-hidden">
           <CardHeader>
             <CardTitle className="text-lg">Student Fee Payment Status</CardTitle>
             <CardDescription>Paid, Pending, and Overdue Fees</CardDescription>
           </CardHeader>
           <CardContent>
-            <ChartContainer config={chartConfig} className="h-64">
+            <ChartContainer config={chartConfig} className="h-64 w-full">
               <PieChart>
                 <Pie
                   data={studentFeeStatusData}
@@ -200,13 +200,13 @@ export default function PrincipalOverviewTab({
         </Card>
 
         {/* CGPA Distribution Chart */}
-        <Card>
+        <Card className="overflow-hidden">
           <CardHeader>
             <CardTitle className="text-lg">CGPA Distribution</CardTitle>
             <CardDescription>Student Performance Overview</CardDescription>
           </CardHeader>
           <CardContent>
-            <ChartContainer config={chartConfig} className="h-64">
+            <ChartContainer config={chartConfig} className="h-64 w-full">
               <BarChart data={cgpaData}>
                 <CartesianGrid strokeDasharray="3 3" />
                 <XAxis dataKey="range" />

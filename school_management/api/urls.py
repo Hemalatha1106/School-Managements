@@ -21,6 +21,7 @@ router.register(r'report-management', views.ReportManagementViewSet, basename='r
 router.register(r'async-tasks', views.AsyncTaskViewSet, basename='async-task')
 router.register(r'periods', views.PeriodViewSet, basename='period')
 router.register(r'tasks', views.TaskViewSet, basename='task')
+router.register(r'school', views.SchoolViewSet, basename='school')
 
 urlpatterns = [
     # --- ADD THE NEW PATH FOR CREDENTIAL CHANGE ---

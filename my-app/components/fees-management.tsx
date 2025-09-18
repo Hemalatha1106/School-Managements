@@ -19,6 +19,7 @@ import {
 } from "lucide-react"
 import { FeeStructureManagement } from "./fee-structure-management"
 import { FeeReportDashboard } from "./fee-report-dashboard"
+import { FeePaymentModal } from "./fee-payment-modal"
 
 // --- TypeScript Interfaces ---
 interface Student {
@@ -47,6 +48,8 @@ export function FeesManagement({ userRole }: FeesManagementProps) {
   const [isFeeDialogOpen, setIsFeeDialogOpen] = useState(false)
   const [applyTo, setApplyTo] = useState<'student' | 'class'>('student')
   const [feeFormData, setFeeFormData] = useState({ target_id: '', amount: '', due_date: '' })
+  const [isPaymentModalOpen, setIsPaymentModalOpen] = useState(false)
+  const [selectedFeeForPayment, setSelectedFeeForPayment] = useState<Fee | null>(null)
 
   const fetchData = async () => {
     if (userRole === 'student') {
@@ -310,10 +313,23 @@ export function FeesManagement({ userRole }: FeesManagementProps) {
                     <div className="flex items-center gap-2">
                       <Badge className="bg-yellow-100 text-yellow-800">Pending</Badge>
                       <Button variant="outline" size="sm" onClick={() => {
-                        toast({
-                          title: "Payment Required",
-                          description: "This fee is still pending. Please contact the accounts department to make payment.",
-                        });
+                        // Create a mock fee object for student payment
+                        const mockFee = {
+                          id: 1,
+                          student: {
+                            user: {
+                              id: currentUser?.id || 1,
+                              first_name: currentUser?.first_name || '',
+                              last_name: currentUser?.last_name || ''
+                            },
+                            school_class: '10-A' // This should come from student data
+                          },
+                          amount: '700',
+                          due_date: '2025-10-15',
+                          status: 'unpaid' as const
+                        };
+                        setSelectedFeeForPayment(mockFee);
+                        setIsPaymentModalOpen(true);
                       }}>
                         <Send className="h-4 w-4 mr-1" />
                         Pay Now
@@ -517,6 +533,23 @@ export function FeesManagement({ userRole }: FeesManagementProps) {
             <FeeReportDashboard />
         </TabsContent>
       </Tabs>
+
+      {/* Payment Modal */}
+      <FeePaymentModal
+        isOpen={isPaymentModalOpen}
+        onClose={() => setIsPaymentModalOpen(false)}
+        fee={selectedFeeForPayment}
+        onPaymentSuccess={() => {
+          // Refresh data or update UI after successful payment
+          if (userRole === 'student') {
+            // For students, just close the modal and show success
+            setIsPaymentModalOpen(false);
+          } else {
+            // For principals, refresh the data
+            fetchData();
+          }
+        }}
+      />
     </div>
   )
 }

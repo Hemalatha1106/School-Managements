@@ -2,14 +2,16 @@
 
 import React, { useState, useEffect, useMemo, memo } from "react"
 import { useAuth } from "@/lib/auth-context"
-import { api } from "@/lib/api"
+import { api, apiClient } from "@/lib/api"
 import { useToast } from "@/hooks/use-toast"
+import * as XLSX from 'xlsx'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
 import { Input } from "@/components/ui/input"
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import {
   BookOpen,
   Users,
@@ -34,6 +36,7 @@ import PrincipalSidebar from "./principal-sidebar"
 import PrincipalOverviewTab from "./principal-overview-tab"
 import PrincipalStudentsTab from "./principal-students-tab"
 import PrincipalTeachersTab from "./principal-teachers-tab"
+import SchoolSettingsTab from "./principal-school-settings-tab"
 // --- TypeScript Interfaces for API Data ---
 interface SchoolClass {
   id: number
@@ -159,6 +162,9 @@ export default memo(function PrincipalDashboard() {
   const [showAddStudentForm, setShowAddStudentForm] = useState(false)
   const [showEditUserForm, setShowEditUserForm] = useState(false)
   const [editingUser, setEditingUser] = useState<User | null>(null)
+  const [showTeacherSuccessDialog, setShowTeacherSuccessDialog] = useState(false)
+  const [showStudentSuccessDialog, setShowStudentSuccessDialog] = useState(false)
+  const [successMessage, setSuccessMessage] = useState("")
   const [editFormData, setEditFormData] = useState({
     first_name: '',
     last_name: '',
@@ -314,7 +320,7 @@ export default memo(function PrincipalDashboard() {
     setShowAddTeacherForm(true)
   }
 
-  const handleSaveNewTeacher = () => {
+  const handleSaveNewTeacher = async () => {
     if (!newTeacher.first_name || !newTeacher.last_name || !newTeacher.email || !newTeacher.username) {
       toast({
         variant: "destructive",
@@ -324,62 +330,78 @@ export default memo(function PrincipalDashboard() {
       return
     }
 
-    // Generate a new ID (in a real app, this would come from the API)
-    const newId = Math.max(...users.map(u => u.id), 0) + 1
-
-    const teacherToAdd = {
-      id: newId,
-      username: newTeacher.username,
-      first_name: newTeacher.first_name,
-      last_name: newTeacher.last_name,
-      email: newTeacher.email,
-      role: 'teacher',
-      is_active: true
-    }
-
-    // Add to users array
-    setUsers(prevUsers => [...prevUsers, teacherToAdd])
-
-    // Add to salaries array
-    const newSalary = {
-      id: newId,
-      user: {
-        id: newId,
-        first_name: newTeacher.first_name,
-        last_name: newTeacher.last_name,
-        role: 'teacher'
-      },
-      monthly_salary: 40000, // Default teacher salary
-      payment_status: 'pending',
-      last_payment_date: new Date().toISOString().split('T')[0]
-    }
-    setSalaries(prevSalaries => [...prevSalaries, newSalary])
-
-    // Update school stats
-    setSchoolStats(prev => {
-      if (!prev) return null
-      return {
-        ...prev,
-        total_users: prev.total_users + 1,
-        total_teachers: prev.total_teachers + 1,
-        active_users: prev.active_users + 1,
-        monthly_payroll: prev.monthly_payroll + 40000
+    try {
+      // Make API call to create teacher
+      const teacherData = {
+        user: {
+          username: newTeacher.username,
+          email: newTeacher.email,
+          first_name: newTeacher.first_name,
+          last_name: newTeacher.last_name
+        },
+        salary: 40000  // Default teacher salary
       }
-    })
 
-    // Reset form
-    setNewTeacher({
-      first_name: '',
-      last_name: '',
-      email: '',
-      username: ''
-    })
-    setShowAddTeacherForm(false)
+      const response = await api.teachers.create(teacherData)
 
-    toast({
-      title: "Teacher Added Successfully",
-      description: `${newTeacher.first_name} ${newTeacher.last_name} has been added as a teacher`,
-    })
+      if (response.success) {
+        // Update local state with the created teacher
+        const createdTeacher = response.data as any
+        const teacherUser = createdTeacher.user
+
+        // Add to users array
+        setUsers(prevUsers => [...prevUsers, teacherUser])
+
+        // Add to salaries array
+        const newSalary = {
+          id: createdTeacher.id,
+          user: {
+            id: teacherUser.id,
+            first_name: teacherUser.first_name,
+            last_name: teacherUser.last_name,
+            role: 'teacher'
+          },
+          monthly_salary: createdTeacher.salary || 40000,
+          payment_status: 'pending',
+          last_payment_date: new Date().toISOString().split('T')[0]
+        }
+        setSalaries(prevSalaries => [...prevSalaries, newSalary])
+
+        // Update school stats
+        setSchoolStats(prev => {
+          if (!prev) return null
+          return {
+            ...prev,
+            total_users: prev.total_users + 1,
+            total_teachers: prev.total_teachers + 1,
+            active_users: prev.active_users + 1,
+            monthly_payroll: prev.monthly_payroll + (createdTeacher.salary || 40000)
+          }
+        })
+
+        // Reset form
+        setNewTeacher({
+          first_name: '',
+          last_name: '',
+          email: '',
+          username: ''
+        })
+        setShowAddTeacherForm(false)
+
+        // Show success dialog
+        setSuccessMessage(`${newTeacher.first_name} ${newTeacher.last_name} has been successfully added as a teacher!`)
+        setShowTeacherSuccessDialog(true)
+      } else {
+        throw new Error(response.message || "Failed to create teacher")
+      }
+    } catch (error: any) {
+      console.error('Error creating teacher:', error)
+      toast({
+        variant: "destructive",
+        title: "Error",
+        description: error.message || "Failed to create teacher. Please try again.",
+      })
+    }
   }
 
   const handleCancelAddTeacher = () => {
@@ -396,7 +418,7 @@ export default memo(function PrincipalDashboard() {
     setShowAddStudentForm(true)
   }
 
-  const handleSaveNewStudent = () => {
+  const handleSaveNewStudent = async () => {
     if (!newStudent.first_name || !newStudent.last_name || !newStudent.email || !newStudent.username || !newStudent.school_class) {
       toast({
         variant: "destructive",
@@ -406,45 +428,69 @@ export default memo(function PrincipalDashboard() {
       return
     }
 
-    // Generate a new ID (in a real app, this would come from the API)
-    const newId = Math.max(...students.map(s => s.user.id), 0) + 1
-
-    const studentToAdd = {
-      user: {
-        id: newId,
-        first_name: newStudent.first_name,
-        last_name: newStudent.last_name,
-        email: newStudent.email
-      },
-      school_class: newStudent.school_class
-    }
-
-    // Add to students array
-    setStudents(prevStudents => [...prevStudents, studentToAdd])
-
-    // Update school stats
-    setSchoolStats(prev => {
-      if (!prev) return null
-      return {
-        ...prev,
-        total_students: prev.total_students + 1
+    try {
+      // Find the class ID from the class name
+      const selectedClass = classes.find(cls => cls.name === newStudent.school_class)
+      if (!selectedClass) {
+        toast({
+          variant: "destructive",
+          title: "Error",
+          description: "Selected class not found",
+        })
+        return
       }
-    })
 
-    // Reset form
-    setNewStudent({
-      first_name: '',
-      last_name: '',
-      email: '',
-      username: '',
-      school_class: ''
-    })
-    setShowAddStudentForm(false)
+      // Make API call to create student
+      const studentData = {
+        user: {
+          username: newStudent.username,
+          email: newStudent.email,
+          first_name: newStudent.first_name,
+          last_name: newStudent.last_name,
+          is_active: true  // Ensure student account is active for login
+        },
+        school_class: selectedClass.id  // Send class ID, not name
+      }
 
-    toast({
-      title: "Student Added Successfully",
-      description: `${newStudent.first_name} ${newStudent.last_name} has been enrolled in ${newStudent.school_class}`,
-    })
+      const response = await api.students.create(studentData)
+
+      if (response.success) {
+        // Update local state with the created student
+        setStudents(prevStudents => [...prevStudents, response.data as StudentFromAPI])
+
+        // Update school stats
+        setSchoolStats(prev => {
+          if (!prev) return null
+          return {
+            ...prev,
+            total_students: prev.total_students + 1
+          }
+        })
+
+        // Reset form
+        setNewStudent({
+          first_name: '',
+          last_name: '',
+          email: '',
+          username: '',
+          school_class: ''
+        })
+        setShowAddStudentForm(false)
+
+        // Show success dialog
+        setSuccessMessage(`${newStudent.first_name} ${newStudent.last_name} has been successfully enrolled in ${newStudent.school_class}!`)
+        setShowStudentSuccessDialog(true)
+      } else {
+        throw new Error(response.message || "Failed to create student")
+      }
+    } catch (error: any) {
+      console.error('Error creating student:', error)
+      toast({
+        variant: "destructive",
+        title: "Error",
+        description: error.message || "Failed to create student. Please try again.",
+      })
+    }
   }
 
   const handleCancelAddStudent = () => {
@@ -456,6 +502,76 @@ export default memo(function PrincipalDashboard() {
       school_class: ''
     })
     setShowAddStudentForm(false)
+  }
+
+  const handleActivateAllStudentAccounts = async () => {
+    try {
+      // Find all inactive students
+      const inactiveStudents = users.filter(user => user.role === 'student' && !user.is_active)
+
+      if (inactiveStudents.length === 0) {
+        toast({
+          title: "No Inactive Accounts",
+          description: "All student accounts are already active.",
+        })
+        return
+      }
+
+      // Activate each inactive student account
+      const activationPromises = inactiveStudents.map(async (student) => {
+        try {
+          // Use direct patch to update user active status
+          const response = await apiClient.patch(`/users/${student.id}/`, { is_active: true })
+          return { student, success: response.success, error: response.message }
+        } catch (error: any) {
+          return { student, success: false, error: error instanceof Error ? error.message : 'Unknown error' }
+        }
+      })
+
+      const results = await Promise.all(activationPromises)
+      const successful = results.filter(r => r.success).length
+      const failed = results.filter(r => !r.success).length
+
+      // Update local state for successfully activated accounts
+      const activatedIds = results.filter(r => r.success).map(r => r.student.id)
+      setUsers(prevUsers =>
+        prevUsers.map(user =>
+          activatedIds.includes(user.id) ? { ...user, is_active: true } : user
+        )
+      )
+
+      // Update school stats
+      setSchoolStats(prev => {
+        if (!prev) return null
+        return {
+          ...prev,
+          active_users: prev.active_users + successful
+        }
+      })
+
+      if (successful > 0) {
+        toast({
+          title: "Student Accounts Activated",
+          description: `Successfully activated ${successful} student account${successful > 1 ? 's' : ''}.${failed > 0 ? ` ${failed} failed.` : ''}`,
+        })
+      }
+
+      if (failed > 0) {
+        toast({
+          variant: "destructive",
+          title: "Some Activations Failed",
+          description: `Failed to activate ${failed} student account${failed > 1 ? 's' : ''}. Please try again.`,
+        })
+      }
+
+    } catch (error: any) {
+      console.error('Error activating student accounts:', error)
+      toast({
+        variant: "destructive",
+        title: "Activation Failed",
+        description: "Failed to activate student accounts. Please try again.",
+      })
+    }
   }
 
   const handleProcessPayroll = () => {
@@ -633,66 +749,59 @@ export default memo(function PrincipalDashboard() {
   }
 
   const handleGenerateAcademicReport = () => {
-    // Simulate Word document generation
-    const reportData = {
-      title: "Academic Performance Report",
-      schoolName: "Springfield High School",
-      generatedDate: new Date().toLocaleDateString(),
-      totalStudents: schoolStats?.total_students || 0,
-      averageGPA: "3.4",
-      topPerformers: [
-        { name: "Alice Johnson", gpa: "4.0", class: "10-A" },
-        { name: "Bob Smith", gpa: "3.9", class: "10-A" },
-        { name: "Charlie Brown", gpa: "3.8", class: "9-B" }
-      ],
-      subjectWisePerformance: [
-        { subject: "Mathematics", average: "85%", passRate: "92%" },
-        { subject: "English", average: "78%", passRate: "88%" },
-        { subject: "Science", average: "82%", passRate: "90%" }
+    try {
+      // Prepare data for Excel
+      const academicData = [
+        ["Academic Performance Report"],
+        ["School: Springfield High School"],
+        ["Generated: " + new Date().toLocaleDateString()],
+        [""],
+        ["Summary"],
+        ["Total Students", schoolStats?.total_students || 0],
+        ["Average GPA", "3.4"],
+        [""],
+        ["Top Performers"],
+        ["Name", "GPA", "Class"],
+        ["Alice Johnson", "4.0", "10-A"],
+        ["Bob Smith", "3.9", "10-A"],
+        ["Charlie Brown", "3.8", "9-B"],
+        [""],
+        ["Subject-wise Performance"],
+        ["Subject", "Average", "Pass Rate"],
+        ["Mathematics", "85%", "92%"],
+        ["English", "78%", "88%"],
+        ["Science", "82%", "90%"]
       ]
+
+      // Create workbook and worksheet
+      const wb = XLSX.utils.book_new()
+      const ws = XLSX.utils.aoa_to_sheet(academicData)
+
+      // Set column widths
+      ws['!cols'] = [
+        { wch: 20 }, // Column A
+        { wch: 15 }, // Column B
+        { wch: 15 }  // Column C
+      ]
+
+      // Add worksheet to workbook
+      XLSX.utils.book_append_sheet(wb, ws, "Academic Report")
+
+      // Generate Excel file
+      XLSX.writeFile(wb, `Academic_Report_${new Date().toISOString().split('T')[0]}.xlsx`)
+
+      toast({
+        title: "Academic Report Generated",
+        description: "Excel report downloaded successfully",
+      })
+    } catch (error) {
+      console.error('Error generating Excel:', error)
+      toast({
+        variant: "destructive",
+        title: "Error",
+        description: "Failed to generate Excel report",
+      })
     }
-
-    // Create a simple text representation of the Word document
-    const wordContent = `
-ACADEMIC PERFORMANCE REPORT
-School: ${reportData.schoolName}
-Generated: ${reportData.generatedDate}
-
-SUMMARY STATISTICS
-==================
-Total Students: ${reportData.totalStudents}
-Average GPA: ${reportData.averageGPA}
-
-TOP PERFORMERS
-==============
-${reportData.topPerformers.map(student =>
- `${student.name} - GPA: ${student.gpa} (${student.class})`
-).join('\n')}
-
-SUBJECT-WISE PERFORMANCE
-========================
-${reportData.subjectWisePerformance.map(subject =>
- `${subject.subject}: Average ${subject.average}, Pass Rate ${subject.passRate}`
-).join('\n')}
-
-Generated by School Management System
-    `.trim()
-
-    // Create and download as .txt file (plain text format that won't be corrupted)
-    const blob = new Blob([wordContent], { type: 'text/plain' })
-    const url = URL.createObjectURL(blob)
-    const a = document.createElement('a')
-    a.href = url
-    a.download = `Academic_Report_${new Date().toISOString().split('T')[0]}.txt`
-    document.body.appendChild(a)
-    a.click()
-    document.body.removeChild(a)
-    URL.revokeObjectURL(url)
-
-    toast({
-      title: "Academic Report Generated",
-      description: "Report downloaded as Word document",
-    })
   }
 
   const handleGenerateFinancialReport = () => {
@@ -756,61 +865,60 @@ Generated by School Management System
   }
 
   const handleGenerateAttendanceReport = () => {
-    const reportData = {
-      title: "Attendance Report",
-      schoolName: "Springfield High School",
-      generatedDate: new Date().toLocaleDateString(),
-      overallAttendance: "87%",
-      classWiseAttendance: [
-        { class: "10-A", attendance: "92%", students: 28 },
-        { class: "9-B", attendance: "85%", students: 32 },
-        { class: "8-A", attendance: "89%", students: 25 }
-      ],
-      monthlyTrend: [
-        { month: "September", attendance: "88%" },
-        { month: "October", attendance: "86%" },
-        { month: "November", attendance: "87%" }
+    try {
+      // Prepare data for Excel
+      const attendanceData = [
+        ["Attendance Report"],
+        ["School: Springfield High School"],
+        ["Generated: " + new Date().toLocaleDateString()],
+        [""],
+        ["Overall Attendance"],
+        ["Average Attendance Rate", "87%"],
+        [""],
+        ["Class-wise Attendance"],
+        ["Class", "Attendance", "Students"],
+        ["10-A", "92%", "28"],
+        ["9-B", "85%", "32"],
+        ["8-A", "89%", "25"],
+        [""],
+        ["Monthly Trend"],
+        ["Month", "Attendance"],
+        ["September", "88%"],
+        ["October", "86%"],
+        ["November", "87%"],
+        [""],
+        ["Generated by School Management System"]
       ]
+
+      // Create workbook and worksheet
+      const wb = XLSX.utils.book_new()
+      const ws = XLSX.utils.aoa_to_sheet(attendanceData)
+
+      // Set column widths
+      ws['!cols'] = [
+        { wch: 15 }, // Column A
+        { wch: 12 }, // Column B
+        { wch: 10 }  // Column C
+      ]
+
+      // Add worksheet to workbook
+      XLSX.utils.book_append_sheet(wb, ws, "Attendance Report")
+
+      // Generate Excel file
+      XLSX.writeFile(wb, `Attendance_Report_${new Date().toISOString().split('T')[0]}.xlsx`)
+
+      toast({
+        title: "Attendance Report Generated",
+        description: "Excel report downloaded successfully",
+      })
+    } catch (error) {
+      console.error('Error generating Excel:', error)
+      toast({
+        variant: "destructive",
+        title: "Error",
+        description: "Failed to generate Excel report",
+      })
     }
-
-    const wordContent = `
-ATTENDANCE REPORT
-School: ${reportData.schoolName}
-Generated: ${reportData.generatedDate}
-
-OVERALL ATTENDANCE
-==================
-Average Attendance Rate: ${reportData.overallAttendance}
-
-CLASS-WISE ATTENDANCE
-====================
-${reportData.classWiseAttendance.map(cls =>
- `${cls.class}: ${cls.attendance} (${cls.students} students)`
-).join('\n')}
-
-MONTHLY TREND
-=============
-${reportData.monthlyTrend.map(month =>
- `${month.month}: ${month.attendance}`
-).join('\n')}
-
-Generated by School Management System
-    `.trim()
-
-    const blob = new Blob([wordContent], { type: 'text/plain' })
-    const url = URL.createObjectURL(blob)
-    const a = document.createElement('a')
-    a.href = url
-    a.download = `Attendance_Report_${new Date().toISOString().split('T')[0]}.txt`
-    document.body.appendChild(a)
-    a.click()
-    document.body.removeChild(a)
-    URL.revokeObjectURL(url)
-
-    toast({
-      title: "Attendance Report Generated",
-      description: "Report downloaded as Word document",
-    })
   }
 
   const handleGenerateStaffReport = () => {
@@ -874,6 +982,144 @@ Generated by School Management System
       title: "Staff Report Generated",
       description: "Report downloaded as Word document",
     })
+  }
+
+  const handleGenerateClassAttendanceReport = () => {
+    try {
+      // Prepare data for Excel
+      const attendanceData = [
+        ["Class & Student Attendance Report"],
+        ["School: Springfield High School"],
+        ["Generated: " + new Date().toLocaleDateString()],
+        [""],
+        ["Overall Attendance Summary"],
+        ["Total Students", schoolStats?.total_students || 0],
+        ["Average Attendance Rate", "87%"],
+        ["Total Classes", schoolStats?.total_classes || 0],
+        [""],
+        ["Class-wise Attendance"],
+        ["Class", "Total Students", "Present Today", "Absent Today", "Attendance %"],
+        ["10-A", "28", "25", "3", "89%"],
+        ["9-B", "32", "29", "3", "91%"],
+        ["8-A", "25", "22", "3", "88%"],
+        ["7-A", "30", "27", "3", "90%"],
+        ["6-B", "28", "24", "4", "86%"],
+        [""],
+        ["Student-wise Attendance (Sample)"],
+        ["Student Name", "Class", "Present Days", "Total Days", "Attendance %"],
+        ["Alice Johnson", "10-A", "45", "50", "90%"],
+        ["Bob Smith", "10-A", "47", "50", "94%"],
+        ["Charlie Brown", "9-B", "43", "50", "86%"],
+        ["Diana Davis", "9-B", "48", "50", "96%"],
+        ["Edward Wilson", "8-A", "46", "50", "92%"],
+        [""],
+        ["Generated by School Management System"]
+      ]
+
+      // Create workbook and worksheet
+      const wb = XLSX.utils.book_new()
+      const ws = XLSX.utils.aoa_to_sheet(attendanceData)
+
+      // Set column widths
+      ws['!cols'] = [
+        { wch: 20 }, // Column A
+        { wch: 15 }, // Column B
+        { wch: 12 }, // Column C
+        { wch: 12 }, // Column D
+        { wch: 12 }  // Column E
+      ]
+
+      // Add worksheet to workbook
+      XLSX.utils.book_append_sheet(wb, ws, "Class Attendance Report")
+
+      // Generate Excel file
+      XLSX.writeFile(wb, `Class_Attendance_Report_${new Date().toISOString().split('T')[0]}.xlsx`)
+
+      toast({
+        title: "Class Attendance Report Generated",
+        description: "Excel report downloaded successfully",
+      })
+    } catch (error) {
+      console.error('Error generating Excel:', error)
+      toast({
+        variant: "destructive",
+        title: "Error",
+        description: "Failed to generate Excel report",
+      })
+    }
+  }
+
+  const handleGenerateFeesReport = () => {
+    try {
+      // Prepare data for Excel
+      const feesData = [
+        ["Fees Payment Report"],
+        ["School: Springfield High School"],
+        ["Generated: " + new Date().toLocaleDateString()],
+        [""],
+        ["Overall Fees Summary"],
+        ["Total Students", schoolStats?.total_students || 0],
+        ["Total Fee Amount", "₹2,450,000"],
+        ["Collected Amount", "₹2,100,000"],
+        ["Pending Amount", "₹350,000"],
+        ["Collection Rate", "86%"],
+        [""],
+        ["Class-wise Fee Collection"],
+        ["Class", "Total Students", "Fees Paid", "Fees Pending", "Collection %"],
+        ["10-A", "28", "₹280,000", "₹20,000", "93%"],
+        ["9-B", "32", "₹320,000", "₹15,000", "96%"],
+        ["8-A", "25", "₹250,000", "₹25,000", "91%"],
+        ["7-A", "30", "₹300,000", "₹30,000", "91%"],
+        ["6-B", "28", "₹280,000", "₹35,000", "89%"],
+        [""],
+        ["Monthly Fee Collection Trend"],
+        ["Month", "Collected Amount", "Pending Amount", "Collection Rate"],
+        ["September", "₹245,000", "₹15,000", "94%"],
+        ["October", "₹250,000", "₹10,000", "96%"],
+        ["November", "₹248,000", "₹12,000", "95%"],
+        ["December", "₹252,000", "₹8,000", "97%"],
+        [""],
+        ["Outstanding Fees by Student (Sample)"],
+        ["Student Name", "Class", "Outstanding Amount", "Due Date"],
+        ["John Doe", "10-A", "₹5,000", "2024-10-15"],
+        ["Jane Smith", "9-B", "₹3,500", "2024-10-20"],
+        ["Mike Johnson", "8-A", "₹7,000", "2024-10-10"],
+        ["Sarah Wilson", "7-A", "₹4,200", "2024-10-25"],
+        [""],
+        ["Generated by School Management System"]
+      ]
+
+      // Create workbook and worksheet
+      const wb = XLSX.utils.book_new()
+      const ws = XLSX.utils.aoa_to_sheet(feesData)
+
+      // Set column widths
+      ws['!cols'] = [
+        { wch: 20 }, // Column A
+        { wch: 15 }, // Column B
+        { wch: 12 }, // Column C
+        { wch: 12 }, // Column D
+        { wch: 12 }  // Column E
+      ]
+
+      // Add worksheet to workbook
+      XLSX.utils.book_append_sheet(wb, ws, "Fees Payment Report")
+
+      // Generate Excel file
+      XLSX.writeFile(wb, `Fees_Payment_Report_${new Date().toISOString().split('T')[0]}.xlsx`)
+
+      toast({
+        title: "Fees Payment Report Generated",
+        description: "Excel report downloaded successfully",
+      })
+    } catch (error) {
+      console.error('Error generating Excel:', error)
+      toast({
+        variant: "destructive",
+        title: "Error",
+        description: "Failed to generate Excel report",
+      })
+    }
   }
 
   const handleEditSetting = (settingName: string) => {
@@ -1397,10 +1643,10 @@ Generated by School Management System
   }
 
   return (
-    <div className="flex flex-col lg:flex-row gap-6">
+    <div className="flex flex-col lg:flex-row gap-6 h-screen overflow-hidden">
       <PrincipalSidebar activeTab={activeTab} setActiveTab={setActiveTab} />
       {/* Main Content Area */}
-      <main className="flex-1 space-y-6">
+      <main className="flex-1 space-y-6 overflow-y-auto p-4 lg:p-6">
         {/* Dashboard Header with Refresh */}
         <div className="flex justify-between items-center mb-6">
           <div>
@@ -1461,6 +1707,22 @@ Generated by School Management System
           </TabsContent>
 
           <TabsContent value="students" className="space-y-4">
+            <div className="flex justify-between items-center mb-6">
+              <div>
+                <h2 className="text-2xl font-bold">Student Management</h2>
+                <p className="text-muted-foreground">Manage student accounts and information</p>
+              </div>
+              <div className="flex gap-4">
+                <Button
+                  variant="outline"
+                  onClick={handleActivateAllStudentAccounts}
+                  className="bg-green-50 border-green-200 text-green-700 hover:bg-green-100"
+                >
+                  <CheckCircle className="h-4 w-4 mr-2" />
+                  Activate All Student Accounts
+                </Button>
+              </div>
+            </div>
             <PrincipalStudentsTab
               students={students}
               classes={classes}
@@ -1496,7 +1758,7 @@ Generated by School Management System
           </TabsContent>
 
           <TabsContent value="reports" className="space-y-4">
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
               <Card>
                 <CardHeader>
                   <CardTitle>Academic Reports</CardTitle>
@@ -1542,6 +1804,30 @@ Generated by School Management System
                   <Button className="w-full" variant="outline" onClick={handleGenerateStaffReport}>
                     <Users className="h-4 w-4 mr-2" />
                     Generate Staff Report
+                  </Button>
+                </CardContent>
+              </Card>
+              <Card>
+                <CardHeader>
+                  <CardTitle>Class & Student Attendance Report</CardTitle>
+                  <CardDescription>Comprehensive attendance report for all classes and students</CardDescription>
+                </CardHeader>
+                <CardContent>
+                  <Button className="w-full" variant="outline" onClick={handleGenerateClassAttendanceReport}>
+                    <CheckCircle className="h-4 w-4 mr-2" />
+                    Generate Attendance Report
+                  </Button>
+                </CardContent>
+              </Card>
+              <Card>
+                <CardHeader>
+                  <CardTitle>Fees Payment Report</CardTitle>
+                  <CardDescription>Detailed report of fee payments across all classes</CardDescription>
+                </CardHeader>
+                <CardContent>
+                  <Button className="w-full" variant="outline" onClick={handleGenerateFeesReport}>
+                    <BarChart3 className="h-4 w-4 mr-2" />
+                    Generate Fees Report
                   </Button>
                 </CardContent>
               </Card>
@@ -1882,31 +2168,8 @@ Generated by School Management System
           </TabsContent>
 
           <TabsContent value="settings" className="space-y-4">
-            <Card>
-              <CardHeader>
-                <CardTitle>School Settings</CardTitle>
-                <CardDescription>Configure school-wide settings and preferences</CardDescription>
-              </CardHeader>
-              <CardContent>
-                <div className="space-y-4">
-                  <div className="flex items-center justify-between p-4 border rounded-lg">
-                    <div>
-                      <p className="font-medium">Academic Year</p>
-                      <p className="text-sm text-muted-foreground">2024-2025</p>
-                    </div>
-                    <Button variant="outline" size="sm" onClick={() => handleEditSetting("Academic Year")}>Edit</Button>
-                  </div>
-                  <div className="flex items-center justify-between p-4 border rounded-lg">
-                    <div>
-                      <p className="font-medium">School Timings</p>
-                      <p className="text-sm text-muted-foreground">8:00 AM - 3:00 PM</p>
-                    </div>
-                    <Button variant="outline" size="sm" onClick={() => handleEditSetting("School Timings")}>Edit</Button>
-                  </div>
-                </div>
-              </CardContent>
-            </Card>
-          </TabsContent>
+             <SchoolSettingsTab />
+           </TabsContent>
 
           <TabsContent value="timetables" className="space-y-6">
             <div className="flex justify-between items-center mb-6">
@@ -2240,9 +2503,48 @@ Generated by School Management System
               </CardContent>
             </Card>
           </TabsContent>
-            
-        </Tabs>
-      </main>
-    </div>
-  )
+
+         {/* Success Dialogs */}
+         <Dialog open={showTeacherSuccessDialog} onOpenChange={setShowTeacherSuccessDialog}>
+           <DialogContent className="sm:max-w-md">
+             <DialogHeader>
+               <DialogTitle className="flex items-center gap-2 text-green-600">
+                 <CheckCircle className="h-5 w-5" />
+                 Teacher Added Successfully
+               </DialogTitle>
+               <DialogDescription className="text-center">
+                 {successMessage}
+               </DialogDescription>
+             </DialogHeader>
+             <DialogFooter>
+               <Button onClick={() => setShowTeacherSuccessDialog(false)} className="w-full">
+                 Continue
+               </Button>
+             </DialogFooter>
+           </DialogContent>
+         </Dialog>
+
+         <Dialog open={showStudentSuccessDialog} onOpenChange={setShowStudentSuccessDialog}>
+           <DialogContent className="sm:max-w-md">
+             <DialogHeader>
+               <DialogTitle className="flex items-center gap-2 text-green-600">
+                 <CheckCircle className="h-5 w-5" />
+                 Student Added Successfully
+               </DialogTitle>
+               <DialogDescription className="text-center">
+                 {successMessage}
+               </DialogDescription>
+             </DialogHeader>
+             <DialogFooter>
+               <Button onClick={() => setShowStudentSuccessDialog(false)} className="w-full">
+                 Continue
+               </Button>
+             </DialogFooter>
+           </DialogContent>
+         </Dialog>
+
+       </Tabs>
+     </main>
+   </div>
+ )
 })

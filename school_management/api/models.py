@@ -2,6 +2,29 @@ from django.db import models
 from django.contrib.auth.models import AbstractUser
 from django.utils import timezone
 
+# === School Settings Model ===
+
+class School(models.Model):
+    name = models.CharField(max_length=200, default="Springfield High School")
+    address = models.TextField(blank=True, null=True)
+    phone = models.CharField(max_length=20, blank=True, null=True)
+    email = models.EmailField(blank=True, null=True)
+    website = models.URLField(blank=True, null=True)
+    logo = models.ImageField(upload_to='school_logos/', blank=True, null=True)
+    google_upi_id = models.CharField(max_length=100, blank=True, null=True, help_text="Google UPI ID for fee payments")
+    razorpay_id = models.CharField(max_length=100, blank=True, null=True, help_text="Razorpay merchant ID")
+    academic_year = models.CharField(max_length=20, default="2024-2025")
+    school_timings = models.CharField(max_length=50, default="8:00 AM - 3:00 PM")
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        verbose_name = "School"
+        verbose_name_plural = "School Settings"
+
+    def __str__(self):
+        return self.name
+
 # === User and Profile Models ===
 
 class User(AbstractUser):
