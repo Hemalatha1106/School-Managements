@@ -1,2 +1,10 @@
 INFO 2025-09-19 08:18:52,044 api.fee_operations post 173 Successful login for user: principal
 INFO 2025-09-19 09:17:59,540 api.fee_operations post 173 Successful login for user: student1
+ERROR 2025-09-19 10:38:36,800 api.fee_operations post 193 Login error: No active account found with the given credentials
+ERROR 2025-09-19 10:39:17,730 api.fee_operations post 193 Login error: No active account found with the given credentials
+INFO 2025-09-19 10:44:04,025 api.fee_operations post 173 Successful login for user: principal
+INFO 2025-09-19 10:53:09,751 api.fee_operations post 173 Successful login for user: teacher1
+INFO 2025-09-19 10:53:34,157 api.fee_operations post 173 Successful login for user: principal
+INFO 2025-09-19 10:54:10,616 api.fee_operations post 173 Successful login for user: teacher1
+INFO 2025-09-19 10:55:42,098 api.fee_operations post 173 Successful login for user: principal
+INFO 2025-09-19 10:59:21,191 api.fee_operations post 173 Successful login for user: teacher1

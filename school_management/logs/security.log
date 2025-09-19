@@ -13,3 +13,25 @@ WARNING 2025-09-19 09:17:26,185 django.request log_response 246 Forbidden: /api/
 WARNING 2025-09-19 09:17:56,105 django.request log_response 246 Bad Request: /api/auth/logout/
 WARNING 2025-09-19 09:47:44,515 django.security __call__ 145 Unauthorized access attempt: GET /api/auth/user/ from 127.0.0.1
 WARNING 2025-09-19 09:47:44,516 django.request log_response 246 Unauthorized: /api/auth/user/
+ERROR 2025-09-19 10:38:36,805 django.request log_response 246 Internal Server Error: /api/auth/login/
+ERROR 2025-09-19 10:39:17,731 django.request log_response 246 Internal Server Error: /api/auth/login/
+WARNING 2025-09-19 10:44:04,398 django.request log_response 246 Forbidden: /api/users/
+WARNING 2025-09-19 10:44:04,451 django.request log_response 246 Forbidden: /api/users/
+WARNING 2025-09-19 10:53:02,262 django.request log_response 246 Bad Request: /api/auth/logout/
+WARNING 2025-09-19 10:53:14,292 django.request log_response 246 Bad Request: /api/classes/1/details/
+WARNING 2025-09-19 10:53:16,385 django.request log_response 246 Bad Request: /api/classes/1/details/
+WARNING 2025-09-19 10:53:18,357 django.request log_response 246 Bad Request: /api/classes/1/details/
+WARNING 2025-09-19 10:53:27,497 django.request log_response 246 Bad Request: /api/auth/logout/
+WARNING 2025-09-19 10:53:34,225 django.request log_response 246 Forbidden: /api/users/
+WARNING 2025-09-19 10:53:34,256 django.request log_response 246 Forbidden: /api/users/
+WARNING 2025-09-19 10:54:05,506 django.request log_response 246 Bad Request: /api/auth/logout/
+WARNING 2025-09-19 10:54:22,421 django.request log_response 246 Bad Request: /api/classes/1/details/
+WARNING 2025-09-19 10:55:36,662 django.request log_response 246 Bad Request: /api/auth/logout/
+WARNING 2025-09-19 10:55:42,161 django.request log_response 246 Forbidden: /api/users/
+WARNING 2025-09-19 10:55:42,176 django.request log_response 246 Forbidden: /api/users/
+WARNING 2025-09-19 10:59:14,410 django.request log_response 246 Bad Request: /api/auth/logout/
+WARNING 2025-09-19 11:06:32,875 django.request log_response 246 Bad Request: /api/classes/1/details/
+WARNING 2025-09-19 11:06:34,642 django.request log_response 246 Bad Request: /api/classes/1/details/
+WARNING 2025-09-19 11:06:47,600 django.request log_response 246 Bad Request: /api/classes/1/details/
+WARNING 2025-09-19 11:06:47,827 django.request log_response 246 Bad Request: /api/classes/1/details/
+WARNING 2025-09-19 11:10:25,878 django.request log_response 246 Bad Request: /api/classes/1/details/
