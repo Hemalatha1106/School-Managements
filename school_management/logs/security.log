@@ -6,3 +6,10 @@ WARNING 2025-09-19 08:19:20,977 django.request log_response 246 Forbidden: /api/
 WARNING 2025-09-19 08:21:02,986 django.request log_response 246 Forbidden: /api/users/
 WARNING 2025-09-19 08:21:03,009 django.request log_response 246 Forbidden: /api/users/
 WARNING 2025-09-19 08:25:23,550 django.request log_response 246 Forbidden: /api/users/
+WARNING 2025-09-19 09:17:25,806 django.security __call__ 145 Unauthorized access attempt: GET /api/auth/user/ from 127.0.0.1
+WARNING 2025-09-19 09:17:25,816 django.request log_response 246 Unauthorized: /api/auth/user/
+WARNING 2025-09-19 09:17:25,882 django.request log_response 246 Forbidden: /api/users/
+WARNING 2025-09-19 09:17:26,185 django.request log_response 246 Forbidden: /api/users/
+WARNING 2025-09-19 09:17:56,105 django.request log_response 246 Bad Request: /api/auth/logout/
+WARNING 2025-09-19 09:47:44,515 django.security __call__ 145 Unauthorized access attempt: GET /api/auth/user/ from 127.0.0.1
+WARNING 2025-09-19 09:47:44,516 django.request log_response 246 Unauthorized: /api/auth/user/
