@@ -30,11 +30,13 @@ interface SchoolClass { id: number; name: string; }
 interface Fee { id: number; student: Student; amount: string; due_date: string; status: "paid" | "unpaid" | "partial"; fee_type?: string; academic_year?: string; }
 interface FeeStats { totalCollected: number; totalPending: number; totalOverdue: number; collectionRate: number; }
 interface StatusDistribution { paidPercent: number; pendingPercent: number; overduePercent: number; }
-interface FeesManagementProps { userRole: string; }
+interface FeesManagementProps { userRole: 'principal' | 'student' | 'teacher'; }
 
 export function FeesManagement({ userRole }: FeesManagementProps) {
   const { toast } = useToast()
   const { user: currentUser } = useAuth()
+
+  // ALL hooks must be called at the top level, before any conditional logic
   const [activeTab, setActiveTab] = useState("overview")
   const [allFees, setAllFees] = useState<Fee[]>([])
   const [students, setStudents] = useState<Student[]>([])
@@ -50,6 +52,10 @@ export function FeesManagement({ userRole }: FeesManagementProps) {
   const [feeFormData, setFeeFormData] = useState({ target_id: '', amount: '', due_date: '' })
   const [isPaymentModalOpen, setIsPaymentModalOpen] = useState(false)
   const [selectedFeeForPayment, setSelectedFeeForPayment] = useState<Fee | null>(null)
+
+  // Student-specific hooks (must be at top level)
+  const [studentFees, setStudentFees] = useState<Fee[]>([])
+  const [isLoadingStudentFees, setIsLoadingStudentFees] = useState(true)
 
   const fetchData = async () => {
     if (userRole === 'student') {
@@ -72,110 +78,13 @@ export function FeesManagement({ userRole }: FeesManagementProps) {
     finally { setIsLoading(false) }
   }
 
+  // Fetch data for principal and student roles
   useEffect(() => { fetchData() }, [userRole, currentUser])
 
-  const calculateStatsAndDistribution = (fees: Fee[]) => {
-    const stats: FeeStats = { totalCollected: 0, totalPending: 0, totalOverdue: 0, collectionRate: 0 };
-    let totalAmount = 0;
-    const counts = { paid: 0, pending: 0, overdue: 0, total: fees.length };
-    fees.forEach(fee => {
-      const amount = parseFloat(fee.amount);
-      totalAmount += amount;
-      const isOverdue = new Date(fee.due_date) < new Date() && fee.status !== 'paid';
-      if (fee.status === 'paid') { stats.totalCollected += amount; counts.paid++; }
-      else { stats.totalPending += amount; if (isOverdue) { stats.totalOverdue += amount; counts.overdue++; } else { counts.pending++; } }
-    });
-    stats.collectionRate = totalAmount > 0 ? parseFloat(((stats.totalCollected / totalAmount) * 100).toFixed(1)) : 0;
-    setFeeStats(stats);
-    setDistribution({
-      paidPercent: counts.total > 0 ? Math.round((counts.paid / counts.total) * 100) : 0,
-      pendingPercent: counts.total > 0 ? Math.round((counts.pending / counts.total) * 100) : 0,
-      overduePercent: counts.total > 0 ? Math.round((counts.overdue / counts.total) * 100) : 0,
-    });
-  };
-
-  const getStatusBadge = (fee: Fee) => {
-    const isOverdue = new Date(fee.due_date) < new Date() && fee.status !== 'paid';
-    if (isOverdue) return <Badge className="bg-red-100 text-red-800">Overdue</Badge>;
-    switch (fee.status) {
-      case "paid": return <Badge className="bg-green-100 text-green-800">Paid</Badge>;
-      case "unpaid": return <Badge className="bg-yellow-100 text-yellow-800">Unpaid</Badge>;
-      case "partial": return <Badge className="bg-blue-100 text-blue-800">Partial</Badge>;
-      default: return <Badge>Unknown</Badge>;
-    }
-  };
-
-  const { paidFees, unpaidFees } = useMemo(() => {
-    const filtered = allFees.filter(fee => `${fee.student.user.first_name} ${fee.student.user.last_name}`.toLowerCase().includes(searchTerm.toLowerCase()));
-    return {
-      paidFees: filtered.filter(f => f.status === 'paid'),
-      unpaidFees: filtered.filter(f => f.status !== 'paid').sort((a, b) => new Date(a.due_date).getTime() - new Date(b.due_date).getTime()),
-    };
-  }, [allFees, searchTerm]);
-
-  const handleAddFee = async () => {
-    setIsSubmitting(true);
-    try {
-      const response = applyTo === 'student'
-        ? await api.fees.createFee(parseInt(feeFormData.target_id), parseFloat(feeFormData.amount), feeFormData.due_date)
-        : await api.fees.createClassFee(parseInt(feeFormData.target_id), parseFloat(feeFormData.amount), feeFormData.due_date);
-      if (response.success) {
-        toast({ title: "Success", description: (response.data as any)?.message || "Fee action successful." });
-        setIsFeeDialogOpen(false);
-        fetchData();
-      } else { throw new Error(response.message); }
-    } catch (err: any) { toast({ variant: "destructive", title: "Error", description: err.message }); }
-    finally { setIsSubmitting(false); }
-  };
-
-  const handleSendReminders = async () => {
-    setIsSubmitting(true);
-    try {
-      const response = await api.fees.sendReminders();
-      if (response.success) toast({ title: "Success", description: (response.data as any)?.message });
-      else throw new Error(response.message);
-    } catch (err: any) { toast({ variant: "destructive", title: "Error", description: err.message }); }
-    finally { setIsSubmitting(false); }
-  };
-
-  const handleGenerateReport = async () => {
-    try {
-      const response = await apiClient.get(`/fees/actions/?action=generate_report`);
-      if (response.success && typeof response.data === 'string') {
-        const newWindow = window.open();
-        newWindow?.document.write(response.data);
-        newWindow?.document.close();
-      } else { throw new Error(response.message || "Failed to generate report."); }
-    } catch (err: any) { toast({ variant: "destructive", title: "Error", description: err.message }); }
-  };
-
-  const handleExportData = () => {
-    let csvContent = "data:text/csv;charset=utf-8,Student Name,Class,Amount,Due Date,Status\n";
-    allFees.forEach(fee => {
-      const row = [`"${fee.student.user.first_name} ${fee.student.user.last_name}"`, fee.student.school_class, fee.amount, fee.due_date, fee.status].join(",");
-      csvContent += row + "\r\n";
-    });
-    const link = document.createElement("a");
-    link.href = encodeURI(csvContent);
-    link.download = "fee_export.csv";
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
-  };
-
-  if (isLoading) return <div className="flex justify-center p-8"><Loader2 className="h-8 w-8 animate-spin" /></div>;
-  if (error) return <Card className="border-red-200 bg-red-50"><CardContent className="pt-4"><p className="text-red-700">{error}</p></CardContent></Card>;
-  if (userRole !== 'principal' && userRole !== 'student') return <Card><CardHeader><CardTitle>Access Denied</CardTitle></CardHeader></Card>;
-
-  if (userRole === 'student') {
-    // Fetch real student fees from database
-    const [studentFees, setStudentFees] = useState<Fee[]>([])
-    const [isLoadingStudentFees, setIsLoadingStudentFees] = useState(true)
-
-    useEffect(() => {
+  // Fetch student fees when userRole is student (moved to top level)
+  useEffect(() => {
+    if (userRole === 'student' && currentUser?.id) {
       const fetchStudentFees = async () => {
-        if (!currentUser?.id) return
-
         try {
           // Fetch fees for the current student from database
           const feeResponse = await apiClient.get(`/fees/student/${currentUser.id}/`)
@@ -284,8 +193,106 @@ export function FeesManagement({ userRole }: FeesManagementProps) {
       }
 
       fetchStudentFees()
-    }, [currentUser])
+    } else {
+      setIsLoadingStudentFees(false)
+    }
+  }, [userRole, currentUser])
 
+  const calculateStatsAndDistribution = (fees: Fee[]) => {
+    const stats: FeeStats = { totalCollected: 0, totalPending: 0, totalOverdue: 0, collectionRate: 0 };
+    let totalAmount = 0;
+    const counts = { paid: 0, pending: 0, overdue: 0, total: fees.length };
+    fees.forEach(fee => {
+      const amount = parseFloat(fee.amount);
+      totalAmount += amount;
+      const isOverdue = new Date(fee.due_date) < new Date() && fee.status !== 'paid';
+      if (fee.status === 'paid') { stats.totalCollected += amount; counts.paid++; }
+      else { stats.totalPending += amount; if (isOverdue) { stats.totalOverdue += amount; counts.overdue++; } else { counts.pending++; } }
+    });
+    stats.collectionRate = totalAmount > 0 ? parseFloat(((stats.totalCollected / totalAmount) * 100).toFixed(1)) : 0;
+    setFeeStats(stats);
+    setDistribution({
+      paidPercent: counts.total > 0 ? Math.round((counts.paid / counts.total) * 100) : 0,
+      pendingPercent: counts.total > 0 ? Math.round((counts.pending / counts.total) * 100) : 0,
+      overduePercent: counts.total > 0 ? Math.round((counts.overdue / counts.total) * 100) : 0,
+    });
+  };
+
+  const getStatusBadge = (fee: Fee) => {
+    const isOverdue = new Date(fee.due_date) < new Date() && fee.status !== 'paid';
+    if (isOverdue) return <Badge className="bg-red-100 text-red-800">Overdue</Badge>;
+    switch (fee.status) {
+      case "paid": return <Badge className="bg-green-100 text-green-800">Paid</Badge>;
+      case "unpaid": return <Badge className="bg-yellow-100 text-yellow-800">Unpaid</Badge>;
+      case "partial": return <Badge className="bg-blue-100 text-blue-800">Partial</Badge>;
+      default: return <Badge>Unknown</Badge>;
+    }
+  };
+
+  const { paidFees, unpaidFees } = useMemo(() => {
+    const filtered = allFees.filter(fee => `${fee.student.user.first_name} ${fee.student.user.last_name}`.toLowerCase().includes(searchTerm.toLowerCase()));
+    return {
+      paidFees: filtered.filter(f => f.status === 'paid'),
+      unpaidFees: filtered.filter(f => f.status !== 'paid').sort((a, b) => new Date(a.due_date).getTime() - new Date(b.due_date).getTime()),
+    };
+  }, [allFees, searchTerm]);
+
+  const handleAddFee = async () => {
+    setIsSubmitting(true);
+    try {
+      const response = applyTo === 'student'
+        ? await api.fees.createFee(parseInt(feeFormData.target_id), parseFloat(feeFormData.amount), feeFormData.due_date)
+        : await api.fees.createClassFee(parseInt(feeFormData.target_id), parseFloat(feeFormData.amount), feeFormData.due_date);
+      if (response.success) {
+        toast({ title: "Success", description: (response.data as any)?.message || "Fee action successful." });
+        setIsFeeDialogOpen(false);
+        fetchData();
+      } else { throw new Error(response.message); }
+    } catch (err: any) { toast({ variant: "destructive", title: "Error", description: err.message }); }
+    finally { setIsSubmitting(false); }
+  };
+
+  const handleSendReminders = async () => {
+    setIsSubmitting(true);
+    try {
+      const response = await api.fees.sendReminders();
+      if (response.success) toast({ title: "Success", description: (response.data as any)?.message });
+      else throw new Error(response.message);
+    } catch (err: any) { toast({ variant: "destructive", title: "Error", description: err.message }); }
+    finally { setIsSubmitting(false); }
+  };
+
+  const handleGenerateReport = async () => {
+    try {
+      const response = await apiClient.get(`/fees/actions/?action=generate_report`);
+      if (response.success && typeof response.data === 'string') {
+        const newWindow = window.open();
+        newWindow?.document.write(response.data);
+        newWindow?.document.close();
+      } else { throw new Error(response.message || "Failed to generate report."); }
+    } catch (err: any) { toast({ variant: "destructive", title: "Error", description: err.message }); }
+  };
+
+  const handleExportData = () => {
+    let csvContent = "data:text/csv;charset=utf-8,Student Name,Class,Amount,Due Date,Status\n";
+    allFees.forEach(fee => {
+      const row = [`"${fee.student.user.first_name} ${fee.student.user.last_name}"`, fee.student.school_class, fee.amount, fee.due_date, fee.status].join(",");
+      csvContent += row + "\r\n";
+    });
+    const link = document.createElement("a");
+    link.href = encodeURI(csvContent);
+    link.download = "fee_export.csv";
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+  };
+
+  if (isLoading) return <div className="flex justify-center p-8"><Loader2 className="h-8 w-8 animate-spin" /></div>;
+  if (error) return <Card className="border-red-200 bg-red-50"><CardContent className="pt-4"><p className="text-red-700">{error}</p></CardContent></Card>;
+  if (userRole !== 'principal' && userRole !== 'student') return <Card><CardHeader><CardTitle>Access Denied</CardTitle></CardHeader></Card>;
+
+
+  if ((userRole as string) === 'student') {
     if (isLoadingStudentFees) {
       return (
         <div className="flex items-center justify-center p-8">
