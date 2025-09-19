@@ -1,0 +1,8 @@
+WARNING 2025-09-19 08:18:52,126 django.request log_response 246 Forbidden: /api/users/
+WARNING 2025-09-19 08:18:52,394 django.request log_response 246 Forbidden: /api/users/
+WARNING 2025-09-19 08:19:05,766 django.request log_response 246 Forbidden: /api/users/
+WARNING 2025-09-19 08:19:05,771 django.request log_response 246 Forbidden: /api/users/
+WARNING 2025-09-19 08:19:20,977 django.request log_response 246 Forbidden: /api/users/
+WARNING 2025-09-19 08:21:02,986 django.request log_response 246 Forbidden: /api/users/
+WARNING 2025-09-19 08:21:03,009 django.request log_response 246 Forbidden: /api/users/
+WARNING 2025-09-19 08:25:23,550 django.request log_response 246 Forbidden: /api/users/

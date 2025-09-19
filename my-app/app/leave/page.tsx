@@ -1,6 +1,6 @@
 "use client"
 
-import { LeaveManagement } from "@/components/leave-management"
+import { LeaveManagement } from "@/components/student/leave-management"
 import { Button } from "@/components/ui/button"
 import { useRouter } from "next/navigation"
 import { useAuth } from "@/lib/auth-context"

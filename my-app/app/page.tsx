@@ -10,9 +10,9 @@ import { api } from "@/lib/api"
 import { useToast } from "@/hooks/use-toast"
 
 // Import dashboard components directly (temporarily removing lazy loading to fix ChunkLoadError)
-import PrincipalDashboard from "@/components/principal-dashboard"
-import { TeacherDashboard } from "@/components/teacher-dashboard"
-import { StudentDashboard } from "@/components/student-dashboard"
+import PrincipalDashboard from "@/components/principal/principal-dashboard"
+import { TeacherDashboard } from "@/components/teacher/teacher-dashboard"
+import { StudentDashboard } from "@/components/student/student-dashboard"
 
 function Dashboard() {
   const { user } = useAuth()

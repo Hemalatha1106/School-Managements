@@ -2,18 +2,25 @@ from django.urls import path, include
 from rest_framework.routers import DefaultRouter
 from rest_framework_simplejwt.views import TokenRefreshView
 from . import views
-from .views import StudentDashboardView, AdminUserUpdateView, StudentDetailView, DatabaseSnapshotView, ReportManagementViewSet, PaymentProcessingView # Import AdminUserUpdateView
-from .views import FeeActionsView # Import the new view
+from .views import StudentDashboardView, AdminUserUpdateView, StudentDetailView, DatabaseSnapshotView, ReportManagementViewSet, PaymentProcessingView, FeeActionsView, StudentFeesView # Import AdminUserUpdateView
+from .views import student_fee_dashboard, admin_fee_dashboard, FeeListView, FeeDetailView, FeeCreateView, FeeUpdateView, PaymentCreateView, apply_discount, process_refund
 
 router = DefaultRouter()
 # --- REGISTER THE NEW UserViewSet ---
 router.register(r'users', views.UserViewSet, basename='user')
 router.register(r'fee-types', views.FeeTypeViewSet, basename='feetype')
+router.register(r'fee-structures', views.FeeStructureViewSet, basename='fee-structure')
 router.register(r'students', views.StudentViewSet, basename='student')
 router.register(r'teachers', views.TeacherViewSet, basename='teacher')
 router.register(r'classes', views.ClassViewSet, basename='class')
 router.register(r'fees', views.FeeViewSet, basename='fee')
 router.register(r'payments', views.PaymentViewSet, basename='payment')
+router.register(r'discounts', views.DiscountViewSet, basename='discount')
+router.register(r'refunds', views.RefundViewSet, basename='refund')
+router.register(r'payment-plans', views.PaymentPlanViewSet, basename='payment-plan')
+router.register(r'fee-reports', views.FeeReportViewSet, basename='fee-report')
+router.register(r'fee-analytics', views.FeeAnalyticsViewSet, basename='fee-analytics')
+router.register(r'fee-reports-gen', views.FeeReportsViewSet, basename='fee-reports-gen')
 router.register(r'attendance', views.AttendanceViewSet, basename='attendance')
 router.register(r'timetable', views.TimetableViewSet, basename='timetable')
 router.register(r'leaves', views.LeaveRequestViewSet, basename='leave')
@@ -35,6 +42,13 @@ urlpatterns = [
     path('fees/actions/', FeeActionsView.as_view(), name='fee_actions'),
     path('payments/process/', PaymentProcessingView.as_view(), name='payment_process'),
 
+    # Student-specific fee endpoints
+    path('students/<int:student_id>/fees/', StudentFeesView.as_view(), name='student-fees'),
+
+    # Report endpoints
+    path('reports/overdue/', views.FeeReportsViewSet.as_view({'get': 'overdue_fees'}), name='overdue-fees-report'),
+    path('reports/revenue/', views.FeeAnalyticsViewSet.as_view({'get': 'revenue_analytics'}), name='revenue-reports'),
+
     # ... (keep all other paths)
     path('health/', views.HealthCheckView.as_view(), name='health_check'),
     path('student/dashboard/', StudentDashboardView.as_view(), name='student_dashboard'),
@@ -47,5 +61,17 @@ urlpatterns = [
     path('auth/password-reset-confirm/', views.PasswordResetConfirmView.as_view(), name='password_reset_confirm'),
     path('config/', views.SchoolConfigView.as_view(), name='school_config'),
     path('snapshot/', DatabaseSnapshotView.as_view(), name='database_snapshot'),
+
+    # Fee Management Web Interface URLs
+    path('fees/dashboard/', student_fee_dashboard, name='fee_student_dashboard'),
+    path('fees/admin/', admin_fee_dashboard, name='fee_admin_dashboard'),
+    path('fees/', FeeListView.as_view(), name='fee_list'),
+    path('fees/add/', FeeCreateView.as_view(), name='fee_add'),
+    path('fees/<int:pk>/', FeeDetailView.as_view(), name='fee_detail'),
+    path('fees/<int:pk>/edit/', FeeUpdateView.as_view(), name='fee_edit'),
+    path('fees/<int:fee_id>/pay/', PaymentCreateView.as_view(), name='fee_pay'),
+    path('fees/<int:fee_id>/discount/', apply_discount, name='fee_discount'),
+    path('payments/<int:payment_id>/refund/', process_refund, name='payment_refund'),
+
     path('', include(router.urls)),
 ]

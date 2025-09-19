@@ -35,7 +35,7 @@ import {
   DollarSign,
   Eye
 } from "lucide-react"
-import { FeeDetailsModal } from "./fee-details-modal"
+import { FeeDetailsModal } from "../student/fee-details-modal"
 
 // EditFeeModal Component
 interface EditFeeModalProps {

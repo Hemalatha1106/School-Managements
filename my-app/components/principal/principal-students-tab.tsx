@@ -7,7 +7,7 @@ import { Badge } from "@/components/ui/badge"
 import { Input } from "@/components/ui/input"
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
 import { Plus, Search, CheckCircle, AlertCircle, DollarSign, Eye } from "lucide-react"
-import { FeeDetailsModal } from "./fee-details-modal"
+import { FeeDetailsModal } from "../student/fee-details-modal"
 
 interface StudentFromAPI {
   user: {

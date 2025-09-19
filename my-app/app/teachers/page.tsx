@@ -1,6 +1,6 @@
 "use client"
 
-import { TeacherManagement } from "@/components/teacher-management"
+import { TeacherManagement } from "@/components/teacher/teacher-management"
 import { Button } from "@/components/ui/button"
 import { useRouter } from "next/navigation"
 import { useAuth } from "@/lib/auth-context"

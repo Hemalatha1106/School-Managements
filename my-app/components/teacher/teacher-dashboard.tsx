@@ -29,9 +29,9 @@ import {
   Calendar,
   DollarSign,
 } from "lucide-react"
-import { LeaveManagement } from "./leave-management"
-import { TimetableManagement } from "./timetable-management"
-import { FeesManagement } from "./fees-management"
+import { LeaveManagement } from "../student/leave-management"
+import { TimetableManagement } from "../student/timetable-management"
+import { FeesManagement } from "../student/fees-management"
 import { TeacherFeesStructure } from "./teacher-fees-structure"
 
 // --- TypeScript Interfaces for API Data ---

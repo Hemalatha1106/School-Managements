@@ -1,5 +1,5 @@
 from rest_framework import viewsets, status, generics, views
-from rest_framework.decorators import action
+from rest_framework.decorators import action, permission_classes
 from rest_framework.permissions import IsAuthenticated, AllowAny, IsAdminUser
 from rest_framework.response import Response
 from rest_framework_simplejwt.views import TokenObtainPairView
@@ -7,7 +7,7 @@ from rest_framework_simplejwt.tokens import RefreshToken
 from django.http import HttpResponse
 from django.template.loader import render_to_string
 from django.db import models
-from django.db.models import Sum, Count
+from django.db.models import Sum, Count, Avg, F, Q
 from django.utils import timezone
 from django.views.decorators.cache import cache_page
 from django.utils.decorators import method_decorator
@@ -15,8 +15,82 @@ from django.core.cache import cache
 from asgiref.sync import sync_to_async
 from datetime import timedelta
 import asyncio
+import logging
+import json
+from functools import wraps
+import stripe
 from .models import *
 from .serializers import *
+from .forms import *
+from django.shortcuts import render, get_object_or_404, redirect
+from django.contrib.auth.decorators import login_required
+from django.contrib import messages
+from django.urls import reverse
+from django.http import JsonResponse
+from django.views.decorators.http import require_POST
+from django.views.decorators.csrf import csrf_exempt, csrf_protect
+from django.utils.decorators import method_decorator
+from django.contrib.auth.mixins import LoginRequiredMixin, UserPassesTestMixin
+from django.views.generic import ListView, DetailView, CreateView, UpdateView, DeleteView
+from django.db.models import Sum, Count, Q
+from django.core.exceptions import PermissionDenied, ValidationError
+
+# Setup logging
+logger = logging.getLogger('api.fee_operations')
+audit_logger = logging.getLogger('api.audit')
+payment_logger = logging.getLogger('api.payment_processing')
+
+# Custom decorators for security
+def require_fee_permission(view_func):
+    """Decorator to check fee-related permissions."""
+    @wraps(view_func)
+    def wrapper(request, *args, **kwargs):
+        if not request.user.is_authenticated:
+            raise PermissionDenied("Authentication required")
+
+        fee_id = kwargs.get('pk') or request.data.get('fee_id')
+        if fee_id:
+            try:
+                fee = Fee.objects.get(pk=fee_id)
+                if not request.user.has_fee_permission(fee):
+                    audit_logger.warning(f"Unauthorized fee access attempt by {request.user.username} for fee {fee_id}")
+                    raise PermissionDenied("You don't have permission to access this fee")
+            except Fee.DoesNotExist:
+                raise PermissionDenied("Fee not found")
+
+        return view_func(request, *args, **kwargs)
+    return wrapper
+
+def require_payment_permission(view_func):
+    """Decorator to check payment-related permissions."""
+    @wraps(view_func)
+    def wrapper(request, *args, **kwargs):
+        if not request.user.is_authenticated:
+            raise PermissionDenied("Authentication required")
+
+        payment_id = kwargs.get('pk')
+        if payment_id:
+            try:
+                payment = Payment.objects.get(pk=payment_id)
+                if not request.user.has_payment_permission(payment):
+                    audit_logger.warning(f"Unauthorized payment access attempt by {request.user.username} for payment {payment_id}")
+                    raise PermissionDenied("You don't have permission to access this payment")
+            except Payment.DoesNotExist:
+                raise PermissionDenied("Payment not found")
+
+        return view_func(request, *args, **kwargs)
+    return wrapper
+
+def audit_log(action):
+    """Decorator to log audit events."""
+    def decorator(view_func):
+        @wraps(view_func)
+        def wrapper(request, *args, **kwargs):
+            user = request.user.username if request.user.is_authenticated else 'Anonymous'
+            audit_logger.info(f"AUDIT: {user} performed {action} - {request.method} {request.path}")
+            return view_func(request, *args, **kwargs)
+        return wrapper
+    return decorator
 
 # === Rate Limiting Mixin ===
 
@@ -75,25 +149,60 @@ class CustomTokenObtainPairView(RateLimitMixin, TokenObtainPairView):
     serializer_class = CustomTokenObtainPairSerializer
 
     def post(self, request, *args, **kwargs):
-        # Check rate limit
-        is_allowed, remaining_attempts, reset_time = self.check_rate_limit(request)
+        try:
+            # Check rate limit
+            is_allowed, remaining_attempts, reset_time = self.check_rate_limit(request)
 
-        if not is_allowed:
+            if not is_allowed:
+                logger.warning(f"Rate limit exceeded for IP: {self.get_client_ip(request)}")
+                return Response({
+                    'error': 'Too many login attempts. Please try again later.',
+                    'remaining_attempts': remaining_attempts,
+                    'reset_time': reset_time
+                }, status=status.HTTP_429_TOO_MANY_REQUESTS)
+
+            # Proceed with normal login
+            response = super().post(request, *args, **kwargs)
+
+            if response.status_code == status.HTTP_200_OK:
+                # Successful login
+                username = request.data.get('username', 'unknown')
+                user = User.objects.filter(username=username).first()
+                if user:
+                    user.record_successful_login()
+                    logger.info(f"Successful login for user: {username}")
+                else:
+                    logger.warning(f"Login attempt with non-existent username: {username}")
+            else:
+                # Failed login
+                username = request.data.get('username', 'unknown')
+                user = User.objects.filter(username=username).first()
+                if user:
+                    user.record_failed_login()
+                    logger.warning(f"Failed login attempt for user: {username}")
+
+                    if user.is_account_locked_check():
+                        return Response({
+                            'error': 'Account is temporarily locked due to multiple failed login attempts.',
+                            'locked_until': user.account_locked_until.isoformat() if user.account_locked_until else None
+                        }, status=status.HTTP_423_LOCKED)
+
+            return response
+
+        except Exception as e:
+            logger.error(f"Login error: {str(e)}")
             return Response({
-                'error': 'Too many login attempts. Please try again later.',
-                'remaining_attempts': remaining_attempts,
-                'reset_time': reset_time
-            }, status=status.HTTP_429_TOO_MANY_REQUESTS)
+                'error': 'Login failed due to server error. Please try again.'
+            }, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
 
-        # Proceed with normal login
-        response = super().post(request, *args, **kwargs)
-
-        # If login failed, it still counts as an attempt
-        if response.status_code != status.HTTP_200_OK:
-            # Rate limit is already incremented in check_rate_limit
-            pass
-
-        return response
+    def get_client_ip(self, request):
+        """Get client IP address."""
+        x_forwarded_for = request.META.get('HTTP_X_FORWARDED_FOR')
+        if x_forwarded_for:
+            ip = x_forwarded_for.split(',')[0]
+        else:
+            ip = request.META.get('REMOTE_ADDR')
+        return ip
 
 class CurrentUserView(generics.RetrieveAPIView):
     """Returns the currently authenticated user's data."""
@@ -440,34 +549,278 @@ class FeeTypeViewSet(viewsets.ModelViewSet):
     permission_classes = [IsAdminUser]
 
 class FeeViewSet(viewsets.ModelViewSet):
-    queryset = Fee.objects.all()
-    serializer_class = FeeSerializer
-
-class PaymentViewSet(viewsets.ModelViewSet):
-    queryset = Payment.objects.all()
-    serializer_class = PaymentSerializer
+    """
+    Enhanced ViewSet for Fee management with CRUD operations and advanced features.
+    """
+    serializer_class = EnhancedFeeSerializer
+    permission_classes = [IsAuthenticated]
 
     def get_queryset(self):
-        queryset = Payment.objects.all()
-        fee_id = self.request.query_params.get('fee_id', None)
-        if fee_id is not None:
-            queryset = queryset.filter(fee_id=fee_id)
-        return queryset
+        try:
+            queryset = Fee.objects.select_related('student__user').prefetch_related(
+                'payments', 'discounts', 'payment_plan'
+            )
+
+            # Filter by student if provided
+            student_id = self.request.query_params.get('student_id', None)
+            if student_id is not None:
+                queryset = queryset.filter(student_id=student_id)
+
+            # Filter by status
+            status_filter = self.request.query_params.get('status', None)
+            if status_filter is not None:
+                queryset = queryset.filter(status=status_filter)
+
+            # Filter by overdue
+            overdue = self.request.query_params.get('overdue', None)
+            if overdue == 'true':
+                from django.utils import timezone
+                queryset = queryset.filter(
+                    due_date__lt=timezone.now().date(),
+                    status__in=[Fee.Status.UNPAID, Fee.Status.PARTIAL]
+                )
+
+            return queryset
+        except Exception as e:
+            logger.error(f"Error in FeeViewSet.get_queryset: {str(e)}")
+            return Fee.objects.none()
+
+    def get_serializer_class(self):
+        if self.action in ['create', 'update', 'partial_update']:
+            return FeeSerializer  # Use basic serializer for input
+        return EnhancedFeeSerializer  # Use enhanced for output
+
+    def perform_create(self, serializer):
+        try:
+            fee = serializer.save()
+            logger.info(f"Fee created: {fee.id} for student {fee.student.user.username}")
+            audit_logger.info(f"FEE_CREATED: Fee {fee.id} created by {self.request.user.username}")
+        except Exception as e:
+            logger.error(f"Error creating fee: {str(e)}")
+            raise
+
+    def perform_update(self, serializer):
+        try:
+            fee = serializer.save()
+            logger.info(f"Fee updated: {fee.id}")
+            audit_logger.info(f"FEE_UPDATED: Fee {fee.id} updated by {self.request.user.username}")
+        except Exception as e:
+            logger.error(f"Error updating fee: {str(e)}")
+            raise
+
+    @action(detail=True, methods=['post'])
+    @require_fee_permission
+    @audit_log('apply_discount')
+    def apply_discount(self, request, pk=None):
+        """Apply a discount to a fee."""
+        try:
+            fee = self.get_object()
+            serializer = DiscountSerializer(data=request.data)
+            if serializer.is_valid():
+                discount = serializer.save(fee=fee, student=fee.student, applied_by=request.user)
+                logger.info(f"Discount applied to fee {fee.id}: ₹{discount.value}")
+                return Response(serializer.data, status=status.HTTP_201_CREATED)
+            return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
+        except PermissionDenied as e:
+            return Response({'error': str(e)}, status=status.HTTP_403_FORBIDDEN)
+        except Exception as e:
+            logger.error(f"Error applying discount to fee {pk}: {str(e)}")
+            return Response({'error': 'Failed to apply discount'}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
+
+    @action(detail=True, methods=['post'])
+    @require_fee_permission
+    @audit_log('waive_amount')
+    def waive_amount(self, request, pk=None):
+        """Waive a portion of the fee amount."""
+        try:
+            fee = self.get_object()
+            amount = request.data.get('amount')
+
+            if amount is None:
+                return Response({'error': 'Amount is required'}, status=status.HTTP_400_BAD_REQUEST)
+
+            try:
+                amount = float(amount)
+                if amount <= 0:
+                    raise ValueError()
+            except (ValueError, TypeError):
+                return Response({'error': 'Invalid amount'}, status=status.HTTP_400_BAD_REQUEST)
+
+            if amount > fee.get_outstanding_amount():
+                return Response({'error': 'Waiver amount exceeds outstanding balance'}, status=status.HTTP_400_BAD_REQUEST)
+
+            old_waived = fee.waived_amount
+            fee.waived_amount += amount
+            fee.save()
+
+            logger.info(f"Fee waiver: ₹{amount} waived on fee {fee.id}")
+            audit_logger.info(f"FEE_WAIVED: ₹{amount} waived on fee {fee.id} by {request.user.username}")
+
+            serializer = self.get_serializer(fee)
+            return Response(serializer.data)
+        except PermissionDenied as e:
+            return Response({'error': str(e)}, status=status.HTTP_403_FORBIDDEN)
+        except Exception as e:
+            logger.error(f"Error waiving amount for fee {pk}: {str(e)}")
+            return Response({'error': 'Failed to waive amount'}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
+
+    @action(detail=True, methods=['post'])
+    @require_fee_permission
+    @audit_log('create_payment_plan')
+    def create_payment_plan(self, request, pk=None):
+        """Create a payment plan for the fee."""
+        try:
+            fee = self.get_object()
+            serializer = PaymentPlanSerializer(data=request.data)
+            if serializer.is_valid():
+                payment_plan = serializer.save(fee=fee)
+                logger.info(f"Payment plan created for fee {fee.id}")
+                return Response(serializer.data, status=status.HTTP_201_CREATED)
+            return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
+        except PermissionDenied as e:
+            return Response({'error': str(e)}, status=status.HTTP_403_FORBIDDEN)
+        except Exception as e:
+            logger.error(f"Error creating payment plan for fee {pk}: {str(e)}")
+            return Response({'error': 'Failed to create payment plan'}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
+
+class PaymentViewSet(viewsets.ModelViewSet):
+    """
+    Enhanced ViewSet for Payment management with processing and status updates.
+    """
+    serializer_class = EnhancedPaymentSerializer
+    permission_classes = [IsAuthenticated]
+
+    def get_queryset(self):
+        try:
+            queryset = Payment.objects.select_related('fee__student__user', 'processed_by').prefetch_related('refunds')
+
+            # Filter by fee if provided
+            fee_id = self.request.query_params.get('fee_id', None)
+            if fee_id is not None:
+                queryset = queryset.filter(fee_id=fee_id)
+
+            # Filter by status
+            payment_status = self.request.query_params.get('status', None)
+            if payment_status is not None:
+                queryset = queryset.filter(status=payment_status)
+
+            # Filter by date range
+            start_date = self.request.query_params.get('start_date', None)
+            end_date = self.request.query_params.get('end_date', None)
+            if start_date:
+                queryset = queryset.filter(payment_date__date__gte=start_date)
+            if end_date:
+                queryset = queryset.filter(payment_date__date__lte=end_date)
+
+            return queryset
+        except Exception as e:
+            logger.error(f"Error in PaymentViewSet.get_queryset: {str(e)}")
+            return Payment.objects.none()
+
+    def get_serializer_class(self):
+        if self.action in ['create', 'update', 'partial_update']:
+            return PaymentSerializer  # Use basic serializer for input
+        return EnhancedPaymentSerializer  # Use enhanced for output
+
+    def perform_create(self, serializer):
+        try:
+            # Capture client IP and user agent
+            request = self.get_serializer_context()['request']
+            payment = serializer.save(
+                processed_by=request.user,
+                ip_address=self.get_client_ip(request),
+                user_agent=request.META.get('HTTP_USER_AGENT', '')
+            )
+            payment_logger.info(f"Payment created: {payment.id} for fee {payment.fee.id} - Amount: ₹{payment.amount}")
+            audit_logger.info(f"PAYMENT_CREATED: Payment {payment.id} created by {request.user.username}")
+        except Exception as e:
+            logger.error(f"Error creating payment: {str(e)}")
+            raise
+
+    def perform_update(self, serializer):
+        try:
+            payment = serializer.save()
+            payment_logger.info(f"Payment updated: {payment.id}")
+            audit_logger.info(f"PAYMENT_UPDATED: Payment {payment.id} updated by {self.request.user.username}")
+        except Exception as e:
+            logger.error(f"Error updating payment: {str(e)}")
+            raise
+
+    @action(detail=True, methods=['post'])
+    @require_payment_permission
+    @audit_log('update_payment_status')
+    def update_status(self, request, pk=None):
+        """Update payment status."""
+        try:
+            payment = self.get_object()
+            new_status = request.data.get('status')
+
+            if new_status not in dict(Payment.Status.choices):
+                return Response({'error': 'Invalid status'}, status=status.HTTP_400_BAD_REQUEST)
+
+            # Check permissions - only admins can change status to completed/failed
+            if new_status in [Payment.Status.COMPLETED, Payment.Status.FAILED]:
+                if request.user.role not in [User.Role.PRINCIPAL, User.Role.TEACHER]:
+                    audit_logger.warning(f"Unauthorized payment status change attempt by {request.user.username}")
+                    return Response({'error': 'Permission denied'}, status=status.HTTP_403_FORBIDDEN)
+
+            old_status = payment.status
+            payment.status = new_status
+            payment.save()
+
+            payment_logger.info(f"Payment {payment.id} status changed from {old_status} to {new_status}")
+            audit_logger.info(f"PAYMENT_STATUS_CHANGED: Payment {payment.id} status changed by {request.user.username}")
+
+            serializer = self.get_serializer(payment)
+            return Response(serializer.data)
+        except PermissionDenied as e:
+            return Response({'error': str(e)}, status=status.HTTP_403_FORBIDDEN)
+        except Exception as e:
+            logger.error(f"Error updating payment status for {pk}: {str(e)}")
+            return Response({'error': 'Failed to update payment status'}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
+
+    @action(detail=True, methods=['post'])
+    @require_payment_permission
+    @audit_log('process_refund')
+    def process_refund(self, request, pk=None):
+        """Process a refund for the payment."""
+        try:
+            payment = self.get_object()
+            serializer = RefundSerializer(data=request.data)
+            if serializer.is_valid():
+                refund = serializer.save(payment=payment, processed_by=request.user)
+                payment_logger.warning(f"Refund processed for payment {payment.id}: ₹{refund.amount}")
+                audit_logger.info(f"REFUND_PROCESSED: Refund {refund.id} processed by {request.user.username}")
+                return Response(serializer.data, status=status.HTTP_201_CREATED)
+            return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
+        except PermissionDenied as e:
+            return Response({'error': str(e)}, status=status.HTTP_403_FORBIDDEN)
+        except Exception as e:
+            logger.error(f"Error processing refund for payment {pk}: {str(e)}")
+            return Response({'error': 'Failed to process refund'}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
+
+    def get_client_ip(self, request):
+        """Get client IP address."""
+        x_forwarded_for = request.META.get('HTTP_X_FORWARDED_FOR')
+        if x_forwarded_for:
+            ip = x_forwarded_for.split(',')[0]
+        else:
+            ip = request.META.get('REMOTE_ADDR')
+        return ip
 
 class PaymentProcessingView(views.APIView):
-    """Handle payment processing and confirmation"""
+    """Handle Stripe payment processing and confirmation"""
     permission_classes = [IsAuthenticated]
 
     def post(self, request, *args, **kwargs):
         fee_id = request.data.get('fee_id')
         amount = request.data.get('amount')
-        payment_method = request.data.get('payment_method', 'upi')
-        transaction_id = request.data.get('transaction_id')
+        payment_method_id = request.data.get('payment_method_id')  # Stripe payment method ID
         notes = request.data.get('notes', '')
 
-        if not fee_id or not amount:
+        if not fee_id or not amount or not payment_method_id:
             return Response(
-                {'error': 'fee_id and amount are required'},
+                {'error': 'fee_id, amount, and payment_method_id are required'},
                 status=status.HTTP_400_BAD_REQUEST
             )
 
@@ -488,40 +841,174 @@ class PaymentProcessingView(views.APIView):
                     status=status.HTTP_403_FORBIDDEN
                 )
 
+            # Convert amount to cents (Stripe uses smallest currency unit)
+            amount_cents = int(float(amount) * 100)
+
+            # Create Stripe PaymentIntent
+            intent = stripe.PaymentIntent.create(
+                amount=amount_cents,
+                currency='inr',  # Indian Rupee
+                payment_method=payment_method_id,
+                confirmation_method='manual',
+                confirm=True,
+                metadata={
+                    'fee_id': str(fee_id),
+                    'student_id': str(fee.student.id),
+                    'user_id': str(request.user.id)
+                }
+            )
+
+            # Check if payment succeeded
+            if intent.status == 'succeeded':
+                payment_status = Payment.Status.COMPLETED
+                transaction_id = intent.id
+            elif intent.status == 'requires_payment_method':
+                return Response(
+                    {'error': 'Payment method failed. Please try again.'},
+                    status=status.HTTP_400_BAD_REQUEST
+                )
+            else:
+                payment_status = Payment.Status.PENDING
+
             # Create payment record
             payment = Payment.objects.create(
                 fee=fee,
                 amount=amount,
-                payment_method=payment_method,
+                payment_method='stripe',
                 transaction_id=transaction_id,
-                status=Payment.Status.COMPLETED,  # Mark as completed immediately for now
+                status=payment_status,
                 notes=notes,
-                processed_by=request.user
+                processed_by=request.user,
+                stripe_payment_intent_id=intent.id,
+                stripe_charge_id=getattr(intent, 'charges', {}).data[0].id if intent.charges.data else None
             )
 
-            # Create notification for the student
-            Notification.objects.create(
-                user=fee.student.user,
-                title="Payment Confirmed",
-                message=f"Your payment of ₹{amount} has been confirmed. Transaction ID: {transaction_id or 'N/A'}"
-            )
+            # Update fee status if payment completed
+            if payment_status == Payment.Status.COMPLETED:
+                fee.status = Fee.Status.PAID
+                fee.save()
+
+                # Create notification for the student
+                Notification.objects.create(
+                    user=fee.student.user,
+                    title="Payment Confirmed",
+                    message=f"Your payment of ₹{amount} has been confirmed via Stripe. Transaction ID: {transaction_id}"
+                )
+
+            payment_logger.info(f"Stripe payment processed: {payment.id} - Intent: {intent.id} - Status: {intent.status}")
 
             serializer = PaymentSerializer(payment)
             return Response({
                 'message': 'Payment processed successfully',
-                'payment': serializer.data
+                'payment': serializer.data,
+                'stripe_client_secret': intent.client_secret
             }, status=status.HTTP_201_CREATED)
 
+        except stripe.error.StripeError as e:
+            payment_logger.error(f"Stripe error: {str(e)}")
+            return Response(
+                {'error': f'Payment processing failed: {str(e)}'},
+                status=status.HTTP_400_BAD_REQUEST
+            )
         except Fee.DoesNotExist:
             return Response(
                 {'error': 'Fee not found'},
                 status=status.HTTP_404_NOT_FOUND
             )
         except Exception as e:
+            payment_logger.error(f"Payment processing error: {str(e)}")
             return Response(
                 {'error': f'Payment processing failed: {str(e)}'},
                 status=status.HTTP_500_INTERNAL_SERVER_ERROR
             )
+
+
+@method_decorator(csrf_exempt, name='dispatch')
+class StripeWebhookView(views.APIView):
+    """Handle Stripe webhook events for payment confirmations"""
+    permission_classes = [AllowAny]
+
+    def post(self, request, *args, **kwargs):
+        payload = request.body
+        sig_header = request.META.get('HTTP_STRIPE_SIGNATURE')
+
+        try:
+            # Verify webhook signature
+            from django.conf import settings
+            event = stripe.Webhook.construct_event(
+                payload, sig_header, settings.STRIPE_WEBHOOK_SECRET
+            )
+        except ValueError as e:
+            # Invalid payload
+            payment_logger.error(f"Invalid webhook payload: {str(e)}")
+            return Response({'error': 'Invalid payload'}, status=status.HTTP_400_BAD_REQUEST)
+        except stripe.error.SignatureVerificationError as e:
+            # Invalid signature
+            payment_logger.error(f"Invalid webhook signature: {str(e)}")
+            return Response({'error': 'Invalid signature'}, status=status.HTTP_400_BAD_REQUEST)
+
+        # Handle the event
+        event_type = event['type']
+        payment_logger.info(f"Received Stripe webhook: {event_type}")
+
+        if event_type == 'payment_intent.succeeded':
+            payment_intent = event['data']['object']
+            self.handle_payment_succeeded(payment_intent)
+        elif event_type == 'payment_intent.payment_failed':
+            payment_intent = event['data']['object']
+            self.handle_payment_failed(payment_intent)
+        elif event_type == 'charge.dispute.created':
+            # Handle dispute if needed
+            pass
+        # Add more event types as needed
+
+        return Response({'status': 'success'}, status=status.HTTP_200_OK)
+
+    def handle_payment_succeeded(self, payment_intent):
+        """Handle successful payment"""
+        try:
+            # Find the payment record by stripe_payment_intent_id
+            payment = Payment.objects.get(stripe_payment_intent_id=payment_intent['id'])
+
+            # Update payment status
+            payment.status = Payment.Status.COMPLETED
+            payment.transaction_id = payment_intent['id']
+            if payment_intent.get('charges', {}).get('data'):
+                payment.stripe_charge_id = payment_intent['charges']['data'][0]['id']
+            payment.save()
+
+            # Update fee status
+            fee = payment.fee
+            fee.status = Fee.Status.PAID
+            fee.save()
+
+            # Create notification
+            Notification.objects.create(
+                user=fee.student.user,
+                title="Payment Confirmed",
+                message=f"Your payment of ₹{payment.amount} has been confirmed via Stripe."
+            )
+
+            payment_logger.info(f"Payment confirmed via webhook: {payment.id}")
+
+        except Payment.DoesNotExist:
+            payment_logger.error(f"Payment not found for intent: {payment_intent['id']}")
+        except Exception as e:
+            payment_logger.error(f"Error handling payment success: {str(e)}")
+
+    def handle_payment_failed(self, payment_intent):
+        """Handle failed payment"""
+        try:
+            payment = Payment.objects.get(stripe_payment_intent_id=payment_intent['id'])
+            payment.status = Payment.Status.FAILED
+            payment.save()
+
+            payment_logger.warning(f"Payment failed via webhook: {payment.id}")
+
+        except Payment.DoesNotExist:
+            payment_logger.error(f"Payment not found for failed intent: {payment_intent['id']}")
+        except Exception as e:
+            payment_logger.error(f"Error handling payment failure: {str(e)}")
 
 class LeaveRequestViewSet(viewsets.ModelViewSet):
     queryset = LeaveRequest.objects.all().order_by('-id')
@@ -1312,3 +1799,620 @@ class ReimbursementViewSet(viewsets.ModelViewSet):
 
         serializer = self.get_serializer(reimbursement)
         return Response(serializer.data)
+
+# === Fee Management ViewSets ===
+
+class FeeStructureViewSet(viewsets.ModelViewSet):
+    """
+    ViewSet for managing fee structures.
+    """
+    queryset = FeeStructure.objects.select_related('school', 'fee_type', 'school_class')
+    serializer_class = FeeStructureSerializer
+    permission_classes = [IsAdminUser]
+
+class DiscountViewSet(viewsets.ModelViewSet):
+    """
+    ViewSet for managing discounts.
+    """
+    queryset = Discount.objects.select_related('student__user', 'fee', 'applied_by')
+    serializer_class = DiscountSerializer
+    permission_classes = [IsAuthenticated]
+
+    def get_queryset(self):
+        queryset = super().get_queryset()
+        # Filter by student if provided
+        student_id = self.request.query_params.get('student_id', None)
+        if student_id is not None:
+            queryset = queryset.filter(student_id=student_id)
+        return queryset
+
+class RefundViewSet(viewsets.ModelViewSet):
+    """
+    ViewSet for managing refunds.
+    """
+    queryset = Refund.objects.select_related('payment__fee__student__user', 'processed_by')
+    serializer_class = RefundSerializer
+    permission_classes = [IsAuthenticated]
+
+class PaymentPlanViewSet(viewsets.ModelViewSet):
+    """
+    ViewSet for managing payment plans.
+    """
+    queryset = PaymentPlan.objects.select_related('fee__student__user')
+    serializer_class = PaymentPlanSerializer
+    permission_classes = [IsAuthenticated]
+
+class FeeReportViewSet(viewsets.ModelViewSet):
+    """
+    ViewSet for managing fee reports.
+    """
+    queryset = FeeReport.objects.select_related('school', 'generated_by')
+    serializer_class = FeeReportSerializer
+    permission_classes = [IsAuthenticated]
+
+# === Aggregated Data and Analytics Views ===
+
+class FeeAnalyticsViewSet(viewsets.ViewSet):
+    """
+    ViewSet for fee analytics and aggregated data.
+    """
+    permission_classes = [IsAuthenticated]
+
+    @action(detail=False, methods=['get'])
+    def student_fees_summary(self, request):
+        """Get total fees per student."""
+        student_id = request.query_params.get('student_id', None)
+        queryset = Fee.objects.select_related('student__user')
+
+        if student_id:
+            queryset = queryset.filter(student_id=student_id)
+
+        summary = queryset.values(
+            'student__id', 'student__user__first_name', 'student__user__last_name'
+        ).annotate(
+            total_fees=Sum('amount'),
+            total_paid=Sum('payments__amount', filter=Q(payments__status=Payment.Status.COMPLETED)),
+            outstanding_balance=Sum('amount') - Sum('payments__amount', filter=Q(payments__status=Payment.Status.COMPLETED)),
+            overdue_fees=Count('id', filter=Q(due_date__lt=timezone.now().date(), status__in=[Fee.Status.UNPAID, Fee.Status.PARTIAL]))
+        ).order_by('student__user__last_name')
+
+        return Response(list(summary))
+
+    @action(detail=False, methods=['get'])
+    def outstanding_balances(self, request):
+        """Get outstanding balances summary."""
+        balances = Fee.objects.filter(
+            status__in=[Fee.Status.UNPAID, Fee.Status.PARTIAL]
+        ).select_related('student__user').values(
+            'student__id', 'student__user__first_name', 'student__user__last_name'
+        ).annotate(
+            total_outstanding=Sum('amount') - Sum('payments__amount', filter=Q(payments__status=Payment.Status.COMPLETED)) - Sum('waived_amount')
+        ).filter(total_outstanding__gt=0).order_by('-total_outstanding')
+
+        return Response(list(balances))
+
+    @action(detail=False, methods=['get'])
+    def payment_history(self, request):
+        """Get payment history with filters."""
+        queryset = Payment.objects.select_related('fee__student__user', 'processed_by')
+
+        # Apply filters
+        student_id = request.query_params.get('student_id')
+        if student_id:
+            queryset = queryset.filter(fee__student_id=student_id)
+
+        start_date = request.query_params.get('start_date')
+        if start_date:
+            queryset = queryset.filter(payment_date__date__gte=start_date)
+
+        end_date = request.query_params.get('end_date')
+        if end_date:
+            queryset = queryset.filter(payment_date__date__lte=end_date)
+
+        payment_method = request.query_params.get('payment_method')
+        if payment_method:
+            queryset = queryset.filter(payment_method=payment_method)
+
+        # Aggregate by month
+        monthly_summary = queryset.extra(
+            select={'month': "DATE_TRUNC('month', payment_date)"}
+        ).values('month').annotate(
+            total_amount=Sum('amount'),
+            payment_count=Count('id')
+        ).order_by('-month')
+
+        return Response(list(monthly_summary))
+
+    @action(detail=False, methods=['get'])
+    def revenue_analytics(self, request):
+        """Get revenue analytics by category and time period."""
+        year = request.query_params.get('year', timezone.now().year)
+
+        # Revenue by fee type
+        revenue_by_type = Payment.objects.filter(
+            status=Payment.Status.COMPLETED,
+            payment_date__year=year
+        ).select_related('fee').values(
+            'fee__fee_type__name', 'fee__fee_type__category'
+        ).annotate(
+            total_revenue=Sum('amount'),
+            payment_count=Count('id')
+        ).order_by('-total_revenue')
+
+        # Monthly revenue
+        monthly_revenue = Payment.objects.filter(
+            status=Payment.Status.COMPLETED,
+            payment_date__year=year
+        ).extra(
+            select={'month': "EXTRACT(month FROM payment_date)"}
+        ).values('month').annotate(
+            revenue=Sum('amount')
+        ).order_by('month')
+
+        return Response({
+            'revenue_by_type': list(revenue_by_type),
+            'monthly_revenue': list(monthly_revenue)
+        })
+
+# === Student Fee Views ===
+
+class StudentFeesView(generics.ListAPIView):
+    """
+    View for getting fees specific to a student.
+    """
+    serializer_class = EnhancedFeeSerializer
+    permission_classes = [IsAuthenticated]
+
+    def get_queryset(self):
+        student_id = self.kwargs['student_id']
+        return Fee.objects.filter(student_id=student_id).select_related(
+            'student__user'
+        ).prefetch_related('payments', 'discounts', 'payment_plan')
+
+# === Report Generation Views ===
+
+class FeeReportsViewSet(viewsets.ViewSet):
+    """
+    ViewSet for generating various fee reports.
+    """
+    permission_classes = [IsAuthenticated]
+
+    @action(detail=False, methods=['get'])
+    def overdue_fees(self, request):
+        """Generate overdue fees report."""
+        from django.utils import timezone
+
+        overdue_fees = Fee.objects.filter(
+            due_date__lt=timezone.now().date(),
+            status__in=[Fee.Status.UNPAID, Fee.Status.PARTIAL]
+        ).select_related('student__user', 'student__school_class').annotate(
+            days_overdue=timezone.now().date() - F('due_date'),
+            outstanding_amount=F('amount') - Sum('payments__amount', filter=Q(payments__status=Payment.Status.COMPLETED)) - F('waived_amount')
+        ).filter(outstanding_amount__gt=0).order_by('-days_overdue')
+
+        report_data = []
+        for fee in overdue_fees:
+            report_data.append({
+                'student_name': f"{fee.student.user.first_name} {fee.student.user.last_name}",
+                'class': fee.student.school_class.name if fee.student.school_class else 'N/A',
+                'fee_amount': fee.amount,
+                'outstanding_amount': fee.outstanding_amount,
+                'due_date': fee.due_date,
+                'days_overdue': fee.days_overdue.days
+            })
+
+        return Response({
+            'report_type': 'overdue_fees',
+            'generated_at': timezone.now(),
+            'total_overdue': len(report_data),
+            'data': report_data
+        })
+
+    @action(detail=False, methods=['get'])
+    def fee_collection_trends(self, request):
+        """Generate fee collection trends report."""
+        months = request.query_params.get('months', 12)
+
+        # Get data for the last N months
+        end_date = timezone.now().date()
+        start_date = end_date - timedelta(days=30 * int(months))
+
+        trends = Payment.objects.filter(
+            status=Payment.Status.COMPLETED,
+            payment_date__date__gte=start_date
+        ).extra(
+            select={'month': "DATE_TRUNC('month', payment_date)"}
+        ).values('month').annotate(
+            collected_amount=Sum('amount'),
+            payment_count=Count('id'),
+            average_payment=Avg('amount')
+        ).order_by('month')
+
+        return Response({
+            'report_type': 'fee_collection_trends',
+            'period_months': months,
+            'generated_at': timezone.now(),
+            'data': list(trends)
+        })
+
+    @action(detail=False, methods=['get'])
+    def student_performance(self, request):
+        """Generate student fee payment performance report."""
+        performance_data = Student.objects.annotate(
+            total_fees=Sum('fees__amount'),
+            total_paid=Sum('fees__payments__amount', filter=Q(fees__payments__status=Payment.Status.COMPLETED)),
+            on_time_payments=Count('fees__payments', filter=Q(
+                fees__payments__status=Payment.Status.COMPLETED,
+                fees__payments__payment_date__date__lte=F('fees__due_date')
+            )),
+            late_payments=Count('fees__payments', filter=Q(
+                fees__payments__status=Payment.Status.COMPLETED,
+                fees__payments__payment_date__date__gt=F('fees__due_date')
+            )),
+            overdue_fees=Count('fees', filter=Q(
+                fees__due_date__lt=timezone.now().date(),
+                fees__status__in=[Fee.Status.UNPAID, Fee.Status.PARTIAL]
+            ))
+        ).values(
+            'user__first_name', 'user__last_name', 'school_class__name',
+            'total_fees', 'total_paid', 'on_time_payments', 'late_payments', 'overdue_fees'
+        ).order_by('school_class__name', 'user__last_name')
+
+        return Response({
+            'report_type': 'student_performance',
+            'generated_at': timezone.now(),
+            'data': list(performance_data)
+        })
+
+# === Fee Management Web Interface Views ===
+
+class FeeManagementMixin:
+    """Mixin to handle role-based access for fee management."""
+
+    def dispatch(self, request, *args, **kwargs):
+        if not request.user.is_authenticated:
+            return redirect('login')
+        return super().dispatch(request, *args, **kwargs)
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        context['user'] = self.request.user
+        return context
+
+@login_required
+def student_fee_dashboard(request):
+    """Student fee dashboard view."""
+    if request.user.role != User.Role.STUDENT:
+        messages.error(request, "Access denied. Student access required.")
+        return redirect('admin_fee_dashboard')
+
+    try:
+        student = Student.objects.get(user=request.user)
+    except Student.DoesNotExist:
+        messages.error(request, "Student profile not found.")
+        return redirect('home')
+
+    # Get student's fees
+    fees = Fee.objects.filter(student=student).select_related('fee_type').prefetch_related('payments')
+
+    # Calculate summary data
+    total_outstanding = 0
+    paid_fees_count = 0
+    pending_fees_count = 0
+    overdue_fees_count = 0
+
+    for fee in fees:
+        outstanding = fee.amount - fee.waived_amount
+        for payment in fee.payments.filter(status='completed'):
+            outstanding -= payment.amount
+
+        if outstanding <= 0:
+            paid_fees_count += 1
+        elif fee.due_date < timezone.now().date():
+            overdue_fees_count += 1
+            total_outstanding += outstanding
+        else:
+            pending_fees_count += 1
+            total_outstanding += outstanding
+
+    # Get recent payments
+    payments = Payment.objects.filter(
+        fee__student=student
+    ).select_related('fee__fee_type').order_by('-payment_date')[:10]
+
+    context = {
+        'fees': fees,
+        'payments': payments,
+        'total_outstanding': total_outstanding,
+        'paid_fees_count': paid_fees_count,
+        'pending_fees_count': pending_fees_count,
+        'overdue_fees_count': overdue_fees_count,
+    }
+
+    return render(request, 'fee_management/student_dashboard.html', context)
+
+@login_required
+def admin_fee_dashboard(request):
+    """Admin/Principal fee dashboard view."""
+    if request.user.role not in [User.Role.PRINCIPAL, User.Role.TEACHER]:
+        messages.error(request, "Access denied. Admin access required.")
+        return redirect('student_fee_dashboard')
+
+    # Calculate key metrics
+    total_collected = Payment.objects.filter(
+        status='completed'
+    ).aggregate(total=Sum('amount'))['total'] or 0
+
+    monthly_collected = Payment.objects.filter(
+        status='completed',
+        payment_date__month=timezone.now().month,
+        payment_date__year=timezone.now().year
+    ).aggregate(total=Sum('amount'))['total'] or 0
+
+    # Outstanding balances
+    outstanding_fees = Fee.objects.filter(status__in=['unpaid', 'partial'])
+    total_outstanding = 0
+    for fee in outstanding_fees:
+        outstanding = fee.amount - fee.waived_amount
+        for payment in fee.payments.filter(status='completed'):
+            outstanding -= payment.amount
+        if outstanding > 0:
+            total_outstanding += outstanding
+
+    outstanding_count = outstanding_fees.count()
+
+    # Overdue fees
+    overdue_fees = Fee.objects.filter(
+        due_date__lt=timezone.now().date(),
+        status__in=['unpaid', 'partial']
+    )
+    overdue_amount = 0
+    for fee in overdue_fees:
+        outstanding = fee.amount - fee.waived_amount
+        for payment in fee.payments.filter(status='completed'):
+            outstanding -= payment.amount
+        if outstanding > 0:
+            overdue_amount += outstanding
+
+    overdue_count = overdue_fees.count()
+
+    # Active students with fees
+    active_students_count = Student.objects.filter(fees__isnull=False).distinct().count()
+
+    # Recent payments
+    recent_payments = Payment.objects.select_related(
+        'fee__student__user', 'processed_by'
+    ).order_by('-payment_date')[:5]
+
+    # Class-wise summary
+    class_summary = []
+    for school_class in SchoolClass.objects.all():
+        class_fees = Fee.objects.filter(student__school_class=school_class)
+        total_fees = class_fees.aggregate(total=Sum('amount'))['total'] or 0
+        total_collected = Payment.objects.filter(
+            fee__student__school_class=school_class,
+            status='completed'
+        ).aggregate(total=Sum('amount'))['total'] or 0
+
+        total_outstanding = total_fees - total_collected
+        collection_rate = (total_collected / total_fees * 100) if total_fees > 0 else 0
+
+        class_summary.append({
+            'class_name': school_class.name,
+            'student_count': Student.objects.filter(school_class=school_class).count(),
+            'total_fees': total_fees,
+            'total_collected': total_collected,
+            'total_outstanding': total_outstanding,
+            'collection_rate': collection_rate,
+        })
+
+    context = {
+        'total_collected': total_collected,
+        'monthly_collected': monthly_collected,
+        'total_outstanding': total_outstanding,
+        'outstanding_count': outstanding_count,
+        'overdue_amount': overdue_amount,
+        'overdue_count': overdue_count,
+        'active_students_count': active_students_count,
+        'recent_payments': recent_payments,
+        'overdue_fees': overdue_fees.select_related('student__user', 'fee_type')[:5],
+        'class_summary': class_summary,
+    }
+
+    return render(request, 'fee_management/admin_dashboard.html', context)
+
+class FeeListView(FeeManagementMixin, ListView):
+    """List all fees with filtering and search."""
+    model = Fee
+    template_name = 'fee_management/fee_list.html'
+    context_object_name = 'fees'
+    paginate_by = 20
+
+    def get_queryset(self):
+        queryset = Fee.objects.select_related('student__user', 'fee_type')
+
+        # Filter by status
+        status = self.request.GET.get('status')
+        if status:
+            queryset = queryset.filter(status=status)
+
+        # Filter by student
+        student_id = self.request.GET.get('student_id')
+        if student_id:
+            queryset = queryset.filter(student_id=student_id)
+
+        # Search by student name
+        search = self.request.GET.get('search')
+        if search:
+            queryset = queryset.filter(
+                Q(student__user__first_name__icontains=search) |
+                Q(student__user__last_name__icontains=search) |
+                Q(student__user__username__icontains=search)
+            )
+
+        return queryset.order_by('-due_date')
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        context['status_choices'] = Fee.Status.choices
+        context['students'] = Student.objects.select_related('user').all()
+        return context
+
+class FeeDetailView(FeeManagementMixin, DetailView):
+    """Detailed view of a single fee."""
+    model = Fee
+    template_name = 'fee_management/fee_detail.html'
+    context_object_name = 'fee'
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        fee = self.get_object()
+
+        # Calculate outstanding amount
+        outstanding = fee.amount - fee.waived_amount
+        for payment in fee.payments.filter(status='completed'):
+            outstanding -= payment.amount
+        context['outstanding_amount'] = outstanding
+
+        # Get payment history
+        context['payments'] = fee.payments.select_related('processed_by').order_by('-payment_date')
+
+        # Check permissions
+        if self.request.user.role == User.Role.STUDENT:
+            if fee.student.user != self.request.user:
+                messages.error(self.request, "Access denied.")
+                return redirect('student_fee_dashboard')
+
+        return context
+
+class FeeCreateView(FeeManagementMixin, CreateView):
+    """Create a new fee."""
+    model = Fee
+    form_class = FeeForm
+    template_name = 'fee_management/fee_form.html'
+    success_url = '/fees/'
+
+    def form_valid(self, form):
+        messages.success(self.request, "Fee created successfully.")
+        return super().form_valid(form)
+
+    def form_invalid(self, form):
+        messages.error(self.request, "Please correct the errors below.")
+        return super().form_invalid(form)
+
+class FeeUpdateView(FeeManagementMixin, UpdateView):
+    """Update an existing fee."""
+    model = Fee
+    form_class = FeeForm
+    template_name = 'fee_management/fee_form.html'
+    success_url = '/fees/'
+
+    def form_valid(self, form):
+        messages.success(self.request, "Fee updated successfully.")
+        return super().form_valid(form)
+
+    def form_invalid(self, form):
+        messages.error(self.request, "Please correct the errors below.")
+        return super().form_invalid(form)
+
+class PaymentCreateView(FeeManagementMixin, CreateView):
+    """Process a payment for a fee."""
+    model = Payment
+    form_class = PaymentForm
+    template_name = 'fee_management/payment_form.html'
+
+    def get_form_kwargs(self):
+        kwargs = super().get_form_kwargs()
+        fee_id = self.kwargs.get('fee_id')
+        if fee_id:
+            fee = get_object_or_404(Fee, pk=fee_id)
+            kwargs['fee'] = fee
+        return kwargs
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        fee_id = self.kwargs.get('fee_id')
+        if fee_id:
+            context['fee'] = get_object_or_404(Fee, pk=fee_id)
+        return context
+
+    def form_valid(self, form):
+        fee = form.fee
+        payment = form.save(commit=False)
+        payment.fee = fee
+        payment.processed_by = self.request.user
+        payment.save()
+
+        messages.success(self.request, f"Payment of ₹{payment.amount} processed successfully.")
+        return redirect('fee_detail', pk=fee.pk)
+
+    def form_invalid(self, form):
+        messages.error(self.request, "Please correct the errors below.")
+        return super().form_invalid(form)
+
+@login_required
+def apply_discount(request, fee_id):
+    """Apply a discount to a fee."""
+    fee = get_object_or_404(Fee, pk=fee_id)
+
+    if request.method == 'POST':
+        discount_type = request.POST.get('discount_type')
+        value = request.POST.get('value')
+        reason = request.POST.get('reason')
+
+        try:
+            if discount_type == 'percentage':
+                discount_amount = (fee.amount * float(value)) / 100
+            else:
+                discount_amount = float(value)
+
+            Discount.objects.create(
+                student=fee.student,
+                fee=fee,
+                discount_type=discount_type,
+                value=float(value),
+                reason=reason,
+                applied_by=request.user
+            )
+
+            # Update fee waived amount
+            fee.waived_amount += discount_amount
+            fee.save()
+
+            messages.success(request, f"Discount of ₹{discount_amount:.2f} applied successfully.")
+            return redirect('fee_detail', pk=fee.pk)
+
+        except ValueError:
+            messages.error(request, "Invalid discount value.")
+
+    return render(request, 'fee_management/discount_form.html', {'fee': fee})
+
+@login_required
+def process_refund(request, payment_id):
+    """Process a refund for a payment."""
+    payment = get_object_or_404(Payment, pk=payment_id)
+
+    if request.method == 'POST':
+        amount = request.POST.get('amount')
+        reason = request.POST.get('reason')
+
+        try:
+            refund_amount = float(amount)
+
+            if refund_amount > payment.amount:
+                messages.error(request, "Refund amount cannot exceed payment amount.")
+            else:
+                Refund.objects.create(
+                    payment=payment,
+                    amount=refund_amount,
+                    reason=reason,
+                    processed_by=request.user
+                )
+
+                messages.success(request, f"Refund of ₹{refund_amount:.2f} processed successfully.")
+                return redirect('fee_detail', pk=payment.fee.pk)
+
+        except ValueError:
+            messages.error(request, "Invalid refund amount.")
+
+    return render(request, 'fee_management/refund_form.html', {'payment': payment})

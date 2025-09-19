@@ -1,6 +1,6 @@
 "use client"
 
-import { TimetableManagement } from "@/components/timetable-management"
+import { TimetableManagement } from "@/components/student/timetable-management"
 import { Button } from "@/components/ui/button"
 import { useRouter } from "next/navigation"
 import { useAuth } from "@/lib/auth-context"

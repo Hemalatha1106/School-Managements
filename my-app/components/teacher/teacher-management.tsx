@@ -7,7 +7,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
-import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
+import { Avatar, AvatarFallback } from "@/components/ui/avatar"
 import {
   Dialog,
   DialogContent,
@@ -25,11 +25,11 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table"
-import { Loader2, UserPlus, Edit, Trash2, Search, GraduationCap, Users, BookOpen } from "lucide-react"
-import { ConfirmationDialog } from "@/components/confirmation-dialog"
+import { Loader2, UserPlus, Edit, Trash2, Search } from "lucide-react"
+import { ConfirmationDialog } from "../principal/confirmation-dialog"
 
-// Define the structure of a Student object based on your serializers
-interface Student {
+// --- TypeScript Interface for the Teacher object ---
+interface Teacher {
   user: {
     id: number
     username: string
@@ -37,40 +37,42 @@ interface Student {
     last_name: string
     email: string
   }
-  school_class: string
+  profile?: {
+    subject?: string
+  }
 }
 
-// Define the initial state for the form
-const INITIAL_FORM_STATE: Student = {
+// Initial state for the add/edit form
+const INITIAL_FORM_STATE: Teacher = {
   user: { id: 0, username: "", first_name: "", last_name: "", email: "" },
-  school_class: "",
+  profile: { subject: "" },
 }
 
-export function StudentManagement() {
+export function TeacherManagement() {
   const { toast } = useToast()
-  const [students, setStudents] = useState<Student[]>([])
+  const [teachers, setTeachers] = useState<Teacher[]>([])
   const [isLoading, setIsLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [searchTerm, setSearchTerm] = useState("")
 
   const [isDialogOpen, setIsDialogOpen] = useState(false)
-  const [formData, setFormData] = useState<Student>(INITIAL_FORM_STATE)
+  const [formData, setFormData] = useState<Teacher>(INITIAL_FORM_STATE)
   const [isEditing, setIsEditing] = useState(false)
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [showDeleteConfirmation, setShowDeleteConfirmation] = useState(false)
-  const [studentToDelete, setStudentToDelete] = useState<Student | null>(null)
+  const [teacherToDelete, setTeacherToDelete] = useState<Teacher | null>(null)
   const [isDeleting, setIsDeleting] = useState(false)
 
   // --- Data Fetching ---
-  const fetchStudents = async () => {
+  const fetchTeachers = async () => {
     setIsLoading(true)
     setError(null)
     try {
-      const response = await api.students.list()
+      const response = await api.teachers.list()
       if (response.success && Array.isArray(response.data)) {
-        setStudents(response.data)
+        setTeachers(response.data)
       } else {
-        throw new Error(response.message || "Failed to fetch student records.")
+        throw new Error(response.message || "Failed to fetch teacher records.")
       }
     } catch (err: any) {
       setError(err.message)
@@ -80,7 +82,7 @@ export function StudentManagement() {
   }
 
   useEffect(() => {
-    fetchStudents()
+    fetchTeachers()
   }, [])
 
   // --- CRUD Handlers ---
@@ -90,35 +92,35 @@ export function StudentManagement() {
     setIsDialogOpen(true)
   }
 
-  const handleEdit = (student: Student) => {
+  const handleEdit = (teacher: Teacher) => {
     setIsEditing(true)
-    setFormData(student)
+    setFormData({ ...teacher, profile: teacher.profile || { subject: "" } })
     setIsDialogOpen(true)
   }
 
-  const handleDelete = (student: Student) => {
-    setStudentToDelete(student)
+  const handleDelete = (teacher: Teacher) => {
+    setTeacherToDelete(teacher)
     setShowDeleteConfirmation(true)
   }
 
   const handleConfirmDelete = async () => {
-    if (!studentToDelete) return
+    if (!teacherToDelete) return
 
     setIsDeleting(true)
     try {
-      const response = await api.students.delete(studentToDelete.user.id)
+      const response = await api.teachers.delete(teacherToDelete.user.id)
       if (response.success) {
-        toast({ title: "Success", description: "Student deleted successfully." })
-        fetchStudents() // Refresh the list from the database
+        toast({ title: "Success", description: "Teacher deleted successfully." })
+        fetchTeachers() // Refresh the list
       } else {
-        throw new Error(response.message || "Failed to delete student.")
+        throw new Error(response.message || "Failed to delete teacher.")
       }
     } catch (error: any) {
       toast({ variant: "destructive", title: "Error", description: error.message })
     } finally {
       setIsDeleting(false)
       setShowDeleteConfirmation(false)
-      setStudentToDelete(null)
+      setTeacherToDelete(null)
     }
   }
 
@@ -132,18 +134,20 @@ export function StudentManagement() {
           last_name: formData.user.last_name,
           email: formData.user.email,
         },
-        school_class: formData.school_class,
+        profile: {
+          subject: formData.profile?.subject,
+        },
       }
       const response = isEditing
-        ? await api.students.update(formData.user.id, payload)
-        : await api.students.create(payload)
+        ? await api.teachers.update(formData.user.id, payload)
+        : await api.teachers.create(payload)
 
       if (response.success) {
-        toast({ title: "Success", description: `Student ${isEditing ? 'updated' : 'created'} successfully.` })
+        toast({ title: "Success", description: `Teacher ${isEditing ? 'updated' : 'created'} successfully.` })
         setIsDialogOpen(false)
-        fetchStudents()
+        fetchTeachers()
       } else {
-        throw new Error(response.message || "Failed to save student.")
+        throw new Error(response.message || "Failed to save teacher.")
       }
     } catch (err: any) {
       toast({ variant: "destructive", title: "Error", description: err.message })
@@ -152,21 +156,27 @@ export function StudentManagement() {
     }
   }
 
+  // --- Form Input Handler ---
   const handleFormChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const { name, value } = e.target
     const [field, subField] = name.split(".")
-    if (subField) {
-      setFormData((prev) => ({ ...prev, [field]: { ...(prev as any)[field], [subField]: value } }))
-    } else {
-      setFormData((prev) => ({ ...prev, [name]: value }))
-    }
+    setFormData((prev) => {
+      if (subField === 'subject') {
+        return { ...prev, profile: { ...(prev.profile || {}), subject: value } }
+      }
+      if (field === 'user') {
+        return { ...prev, user: { ...prev.user, [subField]: value } }
+      }
+      return { ...prev, [name]: value }
+    })
   }
-  
+
   // --- Filtering Logic ---
-  const filteredStudents = useMemo(() => students.filter(student =>
-    `${student.user.first_name} ${student.user.last_name}`.toLowerCase().includes(searchTerm.toLowerCase()) ||
-    student.user.username.toLowerCase().includes(searchTerm.toLowerCase())
-  ), [students, searchTerm]);
+  const filteredTeachers = useMemo(() => teachers.filter(teacher =>
+    `${teacher.user.first_name} ${teacher.user.last_name}`.toLowerCase().includes(searchTerm.toLowerCase()) ||
+    teacher.user.username.toLowerCase().includes(searchTerm.toLowerCase())
+  ), [teachers, searchTerm]);
+
 
   if (isLoading) {
     return <div className="flex justify-center p-8"><Loader2 className="h-8 w-8 animate-spin" /></div>
@@ -177,8 +187,8 @@ export function StudentManagement() {
       {/* Header Section */}
       <div className="flex justify-between items-center">
         <div>
-          <h1 className="text-3xl font-bold">Student Management</h1>
-          <p className="text-muted-foreground">Manage student records and enrollment information</p>
+          <h1 className="text-3xl font-bold">Teacher Management</h1>
+          <p className="text-muted-foreground">Manage teacher records and staff information</p>
         </div>
         <Button variant="outline" size="sm" onClick={() => window.location.reload()}>
           <Loader2 className="h-4 w-4 mr-2" />
@@ -192,10 +202,10 @@ export function StudentManagement() {
           <CardContent className="pt-4">
             <div className="flex items-center justify-between">
               <div>
-                <p className="text-sm font-medium text-muted-foreground">Total Students</p>
-                <p className="text-2xl font-bold">{students.length}</p>
+                <p className="text-sm font-medium text-muted-foreground">Total Teachers</p>
+                <p className="text-2xl font-bold">{teachers.length}</p>
               </div>
-              <GraduationCap className="h-8 w-8 text-gradient-primary" />
+              <UserPlus className="h-8 w-8 text-gradient-primary" />
             </div>
           </CardContent>
         </Card>
@@ -204,10 +214,10 @@ export function StudentManagement() {
           <CardContent className="pt-4">
             <div className="flex items-center justify-between">
               <div>
-                <p className="text-sm font-medium text-muted-foreground">Active Students</p>
-                <p className="text-2xl font-bold">{filteredStudents.length}</p>
+                <p className="text-sm font-medium text-muted-foreground">Active Teachers</p>
+                <p className="text-2xl font-bold">{filteredTeachers.length}</p>
               </div>
-              <Users className="h-8 w-8 text-gradient-secondary" />
+              <Edit className="h-8 w-8 text-gradient-secondary" />
             </div>
           </CardContent>
         </Card>
@@ -216,10 +226,10 @@ export function StudentManagement() {
           <CardContent className="pt-4">
             <div className="flex items-center justify-between">
               <div>
-                <p className="text-sm font-medium text-muted-foreground">Classes</p>
-                <p className="text-2xl font-bold">{new Set(students.map(s => s.school_class)).size}</p>
+                <p className="text-sm font-medium text-muted-foreground">Subjects</p>
+                <p className="text-2xl font-bold">{new Set(teachers.map(t => t.profile?.subject).filter(Boolean)).size}</p>
               </div>
-              <BookOpen className="h-8 w-8 text-gradient-accent" />
+              <Search className="h-8 w-8 text-gradient-accent" />
             </div>
           </CardContent>
         </Card>
@@ -228,75 +238,40 @@ export function StudentManagement() {
       <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>{isEditing ? "Edit Student" : "Add New Student"}</DialogTitle>
+            <DialogTitle>{isEditing ? "Edit Teacher" : "Add New Teacher"}</DialogTitle>
             <DialogDescription>
-              {isEditing ? "Update the student's information." : "Enter the details for the new student."}
+              {isEditing ? "Update the teacher's information below." : "Fill in the form to add a new teacher."}
             </DialogDescription>
           </DialogHeader>
           <div className="space-y-4 py-4">
             <div className="grid grid-cols-2 gap-4">
               <div className="space-y-2">
                 <Label htmlFor="user.first_name">First Name</Label>
-                <Input
-                  id="user.first_name"
-                  name="user.first_name"
-                  value={formData.user.first_name}
-                  onChange={handleFormChange}
-                  placeholder="Enter first name"
-                />
+                <Input id="user.first_name" name="user.first_name" value={formData.user.first_name} onChange={handleFormChange} />
               </div>
               <div className="space-y-2">
                 <Label htmlFor="user.last_name">Last Name</Label>
-                <Input
-                  id="user.last_name"
-                  name="user.last_name"
-                  value={formData.user.last_name}
-                  onChange={handleFormChange}
-                  placeholder="Enter last name"
-                />
+                <Input id="user.last_name" name="user.last_name" value={formData.user.last_name} onChange={handleFormChange} />
               </div>
             </div>
             <div className="space-y-2">
               <Label htmlFor="user.username">Username</Label>
-              <Input
-                id="user.username"
-                name="user.username"
-                value={formData.user.username}
-                onChange={handleFormChange}
-                placeholder="Enter username"
-              />
+              <Input id="user.username" name="user.username" value={formData.user.username} onChange={handleFormChange} disabled={isEditing} />
             </div>
             <div className="space-y-2">
               <Label htmlFor="user.email">Email</Label>
-              <Input
-                id="user.email"
-                name="user.email"
-                type="email"
-                value={formData.user.email}
-                onChange={handleFormChange}
-                placeholder="Enter email"
-              />
+              <Input id="user.email" name="user.email" type="email" value={formData.user.email} onChange={handleFormChange} />
             </div>
             <div className="space-y-2">
-              <Label htmlFor="school_class">Class</Label>
-              <Input
-                id="school_class"
-                name="school_class"
-                value={formData.school_class}
-                onChange={handleFormChange}
-                placeholder="Enter class (e.g., 10A)"
-              />
+              <Label htmlFor="profile.subject">Subject</Label>
+              <Input id="profile.subject" name="profile.subject" value={formData.profile?.subject || ""} onChange={handleFormChange} placeholder="e.g., Mathematics" />
             </div>
           </div>
           <DialogFooter>
-            <DialogClose asChild>
-              <Button variant="outline" disabled={isSubmitting}>
-                Cancel
-              </Button>
-            </DialogClose>
+            <DialogClose asChild><Button variant="outline" disabled={isSubmitting}>Cancel</Button></DialogClose>
             <Button onClick={handleSubmit} disabled={isSubmitting}>
               {isSubmitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-              {isEditing ? "Update" : "Create"} Student
+              {isEditing ? "Save Changes" : "Create Teacher"}
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -306,13 +281,13 @@ export function StudentManagement() {
         <CardHeader>
           <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
             <div>
-              <CardTitle>Student Management</CardTitle>
+              <CardTitle>Teacher Management</CardTitle>
               <CardDescription>
-                A directory of all {students.length} students currently enrolled.
+                A directory of all {teachers.length} teachers currently on staff.
               </CardDescription>
             </div>
             <Button onClick={handleAdd}>
-              <UserPlus className="mr-2 h-4 w-4" /> Add Student
+              <UserPlus className="mr-2 h-4 w-4" /> Add Teacher
             </Button>
           </div>
           <div className="relative mt-4">
@@ -332,34 +307,34 @@ export function StudentManagement() {
               <TableRow>
                 <TableHead>Name</TableHead>
                 <TableHead className="hidden sm:table-cell">Username</TableHead>
-                <TableHead className="hidden md:table-cell">Class</TableHead>
+                <TableHead className="hidden md:table-cell">Subject</TableHead>
                 <TableHead className="text-right">Actions</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
-              {filteredStudents.length > 0 ? (
-                filteredStudents.map((student) => (
-                  <TableRow key={student.user.id}>
+              {filteredTeachers.length > 0 ? (
+                filteredTeachers.map((teacher) => (
+                  <TableRow key={teacher.user.id}>
                     <TableCell>
                       <div className="flex items-center gap-3">
                         <Avatar>
                           <AvatarFallback>
-                            {student.user.first_name?.[0]}{student.user.last_name?.[0]}
+                            {teacher.user.first_name?.[0]}{teacher.user.last_name?.[0]}
                           </AvatarFallback>
                         </Avatar>
                         <div>
-                          <div className="font-medium">{student.user.first_name} {student.user.last_name}</div>
-                          <div className="text-sm text-muted-foreground hidden md:inline">{student.user.email}</div>
+                          <div className="font-medium">{teacher.user.first_name} {teacher.user.last_name}</div>
+                          <div className="text-sm text-muted-foreground hidden md:inline">{teacher.user.email}</div>
                         </div>
                       </div>
                     </TableCell>
-                    <TableCell className="hidden sm:table-cell">{student.user.username}</TableCell>
-                    <TableCell className="hidden md:table-cell">{student.school_class}</TableCell>
+                    <TableCell className="hidden sm:table-cell">{teacher.user.username}</TableCell>
+                    <TableCell className="hidden md:table-cell">{teacher.profile?.subject || "N/A"}</TableCell>
                     <TableCell className="text-right space-x-2">
-                      <Button variant="outline" size="sm" onClick={() => handleEdit(student)}>
+                      <Button variant="outline" size="sm" onClick={() => handleEdit(teacher)}>
                         <Edit className="h-4 w-4" />
                       </Button>
-                      <Button variant="destructive" size="sm" onClick={() => handleDelete(student)}>
+                      <Button variant="destructive" size="sm" onClick={() => handleDelete(teacher)}>
                         <Trash2 className="h-4 w-4" />
                       </Button>
                     </TableCell>
@@ -368,7 +343,7 @@ export function StudentManagement() {
               ) : (
                 <TableRow>
                   <TableCell colSpan={4} className="h-24 text-center">
-                    {searchTerm ? `No students found for "${searchTerm}".` : "No students found."}
+                    {searchTerm ? `No teachers found for "${searchTerm}".` : "No teachers found."}
                   </TableCell>
                 </TableRow>
               )}
@@ -381,9 +356,9 @@ export function StudentManagement() {
         isOpen={showDeleteConfirmation}
         onClose={() => setShowDeleteConfirmation(false)}
         onConfirm={handleConfirmDelete}
-        title="Delete Student"
-        description={`Are you sure you want to delete ${studentToDelete?.user.first_name} ${studentToDelete?.user.last_name}? This action cannot be undone.`}
-        confirmText="Delete Student"
+        title="Delete Teacher"
+        description={`Are you sure you want to delete ${teacherToDelete?.user.first_name} ${teacherToDelete?.user.last_name}? This action cannot be undone.`}
+        confirmText="Delete Teacher"
         variant="destructive"
         isLoading={isDeleting}
       />

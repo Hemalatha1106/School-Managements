@@ -7,7 +7,7 @@ import { Badge } from "@/components/ui/badge"
 import { Input } from "@/components/ui/input"
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
 import { Plus, Search, CheckCircle, AlertCircle, User, Shield } from "lucide-react"
-import TeacherDetailsModal from "./teacher-details-modal"
+import TeacherDetailsModal from "../teacher/teacher-details-modal"
 
 interface User {
   id: number
